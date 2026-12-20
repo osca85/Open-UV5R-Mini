@@ -889,6 +889,7 @@ static void main_view(UiMain_t *v)
 	side_view(&v->side[s_active], s_active, s_peek ? &s_side[s_active].vfo : &gVfo, s_mr, s_ch, s_ch_name);
 	side_view(&v->side[other], other, &o->vfo, o->mr, o->ch, o->name);
 	v->active = s_active;
+	v->rf_side = tuned;
 	if (!s_peek || s_peek_held) {
 		UiSide_t *u = &v->side[tuned];
 		u->state = st == RADIO_TX ? UI_STATE_TX : st == RADIO_RX_OPEN ? UI_STATE_RX : UI_STATE_IDLE;

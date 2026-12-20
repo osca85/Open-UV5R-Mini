@@ -8,18 +8,40 @@
 #include "ui/userfont.h"
 #include "ui/font9x12.h"
 #include "ui/font6x6.h"
+#include "app/night_vision.h"
 
 #define BAR_H     11u
 #define PANEL_Y0  13u
 #define PANEL_H   48u
 #define PANEL_GAP 3u
+#define DUAL_PANEL_H 39u
+#define DUAL_PANEL_STEP 56u
 #define BOTTOM_Y  116u
+#define CENTER_Y  52u
+#define CENTER_ROWS 2u
+#define CENTER_ROW_STEP 9u
+#define CENTER_SEGMENTS 8u
+#define CENTER_SEG_X 18u
+#define CENTER_SEG_W 4u
+#define CENTER_SEG_STEP 5u
 /* one side only: where its rows are, from SINGLE_Y */
 #define SINGLE_Y    20u
 #define SINGLE_BIG  26u
 #define SINGLE_TAGS 52u
 
 static UiMain_t s_shown;
+static const uint16_t RX_GRADIENT[CENTER_SEGMENTS] = {
+	RGB565(180, 255, 255), RGB565(135, 255, 220), RGB565(90, 255, 180), RGB565(45, 240, 145),
+	RGB565(10, 220, 125), RGB565(5, 185, 110), RGB565(0, 150, 100), RGB565(0, 115, 90),
+};
+static const uint16_t TX_GRADIENT[CENTER_SEGMENTS] = {
+	RGB565(255, 245, 175), RGB565(255, 220, 120), RGB565(255, 190, 75), RGB565(255, 155, 45),
+	RGB565(255, 110, 35), RGB565(230, 70, 35), RGB565(180, 35, 40), RGB565(125, 20, 45),
+};
+static const uint16_t NIGHT_GRADIENT[CENTER_SEGMENTS] = {
+	NIGHT_VISION_METER_0, NIGHT_VISION_METER_1, NIGHT_VISION_METER_2, NIGHT_VISION_METER_3,
+	NIGHT_VISION_METER_4, NIGHT_VISION_METER_5, NIGHT_VISION_METER_6, NIGHT_VISION_METER_7,
+};
 
 /* the firmware has no C library: memcpy and memset only (driver/mem.c) */
 static int differ(const char *a, const char *b)
@@ -123,7 +145,8 @@ static void draw_status(const UiMain_t *v, bool full)
 }
 
 /* ------------------------------------------------------------------------------------------- side panels */
-static uint8_t panel_y(uint8_t side) { return (uint8_t)(PANEL_Y0 + side * (PANEL_H + PANEL_GAP)); }
+static uint8_t panel_y(uint8_t side) { return side ? (uint8_t)(PANEL_Y0 + DUAL_PANEL_STEP) : PANEL_Y0; }
+static uint8_t panel_height(const UiMain_t *v) { return v->single ? PANEL_H : DUAL_PANEL_H; }
 
 static void draw_meter(uint8_t y, int8_t lit, uint8_t state)
 {
@@ -295,7 +318,7 @@ static void draw_scan(const UiMain_t *v, uint8_t n, bool full)
 	if (full) {
 		UI_DrawIcon(n ? &ICON_SIDE_B : &ICON_SIDE_A, 2, (uint8_t)(y + 1), COLOR_ACCENT, COLOR_BG);
 		if (!v->single)
-			ST7735S_FillRect(0, (uint8_t)(y + PANEL_H - 1), LCD_WIDTH, 1, COLOR_ACCENT);
+			ST7735S_FillRect(0, (uint8_t)(y + panel_height(v) - 1), LCD_WIDTH, 1, COLOR_ACCENT);
 		UI_PrintString("SCANNING", 10, (uint8_t)(y + (v->single ? 23u : 12u)), COLOR_TEXT, COLOR_BG, v->single ? 2 : 1);
 
 	}
@@ -368,13 +391,14 @@ static void draw_side(const UiMain_t *v, uint8_t n, bool full)
 	bool active = v->active == n, was = s_shown.active == n;
 	bool typing = active && v->entry[0], typed = was && s_shown.entry[0];
 	uint8_t y = v->single ? SINGLE_Y : panel_y(n);
-	uint8_t big = v->single ? SINGLE_BIG : 14u, tags = v->single ? SINGLE_TAGS : 35u;
+	uint8_t big = v->single ? SINGLE_BIG : 11u, tags = v->single ? SINGLE_TAGS : 28u;
 	char b[12];
 	bool layout_changed = s->name_freq != o->name_freq || s->channel_name != o->channel_name;
 
 	bool scanning = scan_panel(v, n), scanned = scan_panel(&s_shown, n);
 	if (scanning != scanned) {
-		ST7735S_FillRect(0, y, LCD_WIDTH, v->single ? PANEL_Y0 + 2 * PANEL_H + PANEL_GAP - 1 - y : PANEL_H, COLOR_BG);
+		ST7735S_FillRect(0, y, LCD_WIDTH,
+		                 v->single ? PANEL_Y0 + 2 * PANEL_H + PANEL_GAP - 1 - y : panel_height(v), COLOR_BG);
 		full = true;
 	}
 	if (scanning) {
@@ -385,7 +409,7 @@ static void draw_side(const UiMain_t *v, uint8_t n, bool full)
 	if (full || active != was) {
 		UI_DrawIcon(n ? &ICON_SIDE_B : &ICON_SIDE_A, 2, (uint8_t)(y + 1), active ? COLOR_ACCENT : COLOR_DIM, COLOR_BG);
 		if (!v->single)
-			ST7735S_FillRect(0, (uint8_t)(y + PANEL_H - 1), LCD_WIDTH, 1, active ? COLOR_ACCENT : COLOR_BAR);
+			ST7735S_FillRect(0, (uint8_t)(y + panel_height(v) - 1), LCD_WIDTH, 1, active ? COLOR_ACCENT : COLOR_BAR);
 	}
 	if (full || active != was || layout_changed || differ(s->label, o->label)) {
 		if (s->name_freq) {
@@ -406,7 +430,7 @@ static void draw_side(const UiMain_t *v, uint8_t n, bool full)
 			UI_DrawIcon(s->state == UI_STATE_TX ? &ICON_STATE_TX : &ICON_STATE_RX, 92, (uint8_t)(y + 1),
 			            s->state == UI_STATE_TX ? COLOR_TX : COLOR_RX, COLOR_BG);
 	}
-	if (!a && (changed || s->meter != o->meter || s->state != o->state))
+	if (v->single && !a && (changed || s->meter != o->meter || s->state != o->state))
 		draw_meter((uint8_t)(y + 1), s->meter, s->state);
 
 	bool text_changed = (active && s_scroll_changed) || full || typed != typing || active != was || s->freq != o->freq
@@ -532,6 +556,104 @@ static void draw_mic(int8_t lit, uint8_t x0)
 	}
 }
 
+static const char *band_label(uint32_t freq)
+{
+	if (freq >= 14400000u && freq <= 14800000u)
+		return "HAM 144";
+	if (freq >= 11800000u && freq < 13600000u)
+		return "AIR 118-136";
+	if (freq >= 13600000u && freq <= 17400000u)
+		return "GOV 136-174";
+	if (freq >= 40000000u && freq <= 52000000u)
+		return "UHF";
+	return "OTHER";
+}
+
+static uint8_t center_rx_bars(const UiMain_t *v)
+{
+	const UiSide_t *s = &v->side[v->rf_side & 1u];
+	if (s->state != UI_STATE_RX || s->meter <= 0)
+		return 0;
+	return (uint8_t)(((unsigned)s->meter * CENTER_SEGMENTS + UI_METER_BARS / 2u) / UI_METER_BARS);
+}
+
+static uint8_t center_tx_bars(const UiMain_t *v)
+{
+	const UiSide_t *s = &v->side[v->rf_side & 1u];
+	if (s->state != UI_STATE_TX)
+		return 0;
+	return s->high_power ? CENTER_SEGMENTS : CENTER_SEGMENTS / 2u;
+}
+
+static bool center_rx_changed(const UiMain_t *v)
+{
+	const UiSide_t *s = &v->side[v->rf_side & 1u];
+	const UiSide_t *o = &s_shown.side[s_shown.rf_side & 1u];
+
+	return v->rf_side != s_shown.rf_side || s->state != o->state || s->meter != o->meter || s->freq != o->freq;
+}
+
+static bool center_tx_changed(const UiMain_t *v)
+{
+	const UiSide_t *s = &v->side[v->rf_side & 1u];
+	const UiSide_t *o = &s_shown.side[s_shown.rf_side & 1u];
+
+	return v->rf_side != s_shown.rf_side || s->state != o->state || s->high_power != o->high_power;
+}
+
+static void draw_center_rx(const UiMain_t *v, bool labels)
+{
+	const UiSide_t *s = &v->side[v->rf_side & 1u];
+
+	if (labels) {
+		UI_PrintPadded("RX", 2, CENTER_Y, COLOR_INFO, COLOR_BG, 2);
+		UI_PrintPadded(band_label(s->freq), 62, CENTER_Y, COLOR_DIM, COLOR_BG, 11);
+	}
+	for (uint8_t i = 0; i < CENTER_SEGMENTS; i++) {
+		uint16_t c = gNightVisionOn ? NIGHT_GRADIENT[i] : RX_GRADIENT[i];
+		uint8_t x = (uint8_t)(CENTER_SEG_X + i * CENTER_SEG_STEP);
+		ST7735S_FillRect(x, (uint8_t)(CENTER_Y + 2), CENTER_SEG_W, 4,
+		                 i < center_rx_bars(v) ? c : COLOR_FAINT);
+	}
+}
+
+static void draw_center_tx(const UiMain_t *v, bool label)
+{
+	const UiSide_t *s = &v->side[v->rf_side & 1u];
+	const char *power = s->high_power ? "HIGH" : "LOW";
+
+	if (label) {
+		UI_PrintPadded("TX", 2, (uint8_t)(CENTER_Y + CENTER_ROW_STEP), COLOR_INFO, COLOR_BG, 2);
+		UI_PrintPadded(power, 62, (uint8_t)(CENTER_Y + CENTER_ROW_STEP), COLOR_WARN, COLOR_BG, 4);
+	}
+	for (uint8_t i = 0; i < CENTER_SEGMENTS; i++) {
+		uint16_t c = gNightVisionOn ? NIGHT_GRADIENT[i] : TX_GRADIENT[i];
+		uint8_t x = (uint8_t)(CENTER_SEG_X + i * CENTER_SEG_STEP);
+		ST7735S_FillRect(x, (uint8_t)(CENTER_Y + CENTER_ROW_STEP + 2), CENTER_SEG_W, 4,
+		                 i < center_tx_bars(v) ? c : COLOR_FAINT);
+	}
+}
+
+static void draw_center(const UiMain_t *v, bool full)
+{
+	bool scanning = scan_panel(v, 0), was_scanning = scan_panel(&s_shown, 0);
+	bool rescanning = scanning != was_scanning;
+
+	if (scanning) {
+		if (full || rescanning)
+			ST7735S_FillRect(0, CENTER_Y, LCD_WIDTH, CENTER_ROW_STEP * CENTER_ROWS, COLOR_BG);
+		return;
+	}
+	if (full || rescanning)
+		ST7735S_FillRect(0, CENTER_Y, LCD_WIDTH, CENTER_ROW_STEP * CENTER_ROWS, COLOR_BG);
+	if (full || rescanning || center_rx_changed(v))
+		draw_center_rx(v, full || rescanning || v->rf_side != s_shown.rf_side ||
+		               v->side[v->rf_side & 1u].freq != s_shown.side[s_shown.rf_side & 1u].freq);
+	if (full || rescanning || center_tx_changed(v))
+		draw_center_tx(v, full || rescanning || v->rf_side != s_shown.rf_side ||
+		               v->side[v->rf_side & 1u].high_power != s_shown.side[s_shown.rf_side & 1u].high_power);
+}
+
 /* ------------------------------------------------------------------------------------------- whole screen */
 void UI_MainDraw(const UiMain_t *v, bool full)
 {
@@ -563,6 +685,7 @@ void UI_MainDraw(const UiMain_t *v, bool full)
 			ST7735S_FillRect(0, PANEL_Y0 + 2 * PANEL_H + PANEL_GAP - 1, LCD_WIDTH, 1, COLOR_BAR);
 		draw_side(v, v->active, full);
 	} else {
+		draw_center(v, full);
 		draw_side(v, 0, full);
 		draw_side(v, 1, full);
 	}

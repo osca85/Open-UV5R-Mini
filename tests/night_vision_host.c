@@ -29,6 +29,8 @@ int main(void)
 	check(NightVision_FilterColor(NIGHT_VISION_DIM_GREEN) == NIGHT_VISION_DIM_GREEN, "dim green remains stable on repeat filtering");
 	check(NightVision_FilterColor(THEME_DEFAULT_TEXT) == NIGHT_VISION_GREEN, "text becomes bright green");
 	check(NightVision_FilterColor(gTheme[THEME_BAR]) == NIGHT_VISION_GREEN, "nonblack graphics become bright green");
+	check(NightVision_FilterColor(NIGHT_VISION_METER_0) == NIGHT_VISION_METER_0, "night meter gradient keeps its bright end");
+	check(NightVision_FilterColor(NIGHT_VISION_METER_7) == NIGHT_VISION_METER_7, "night meter gradient keeps its dim end");
 	gTheme[THEME_BG] = 0x1234u;
 	check(NightVision_FilterColor(gTheme[THEME_BG]) == 0x0000u, "custom background becomes black");
 	gTheme[THEME_FAINT] = 0x39E7u;

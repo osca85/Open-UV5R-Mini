@@ -14,6 +14,7 @@
 #endif
 #include "ui/status.h"
 #include "ui/helper.h"
+#include "app/night_vision.h"
 #include "app/apps.h"
 #include "app/app.h"
 #include "app/keys.h"
@@ -213,6 +214,11 @@ int main(int argc, char **argv)
 	strcpy(v.bottom, "DTMF 123*#");
 	v.bottom_color = COLOR_WARN;
 	UI_MainDraw(&v, false);
+	if (fb[55][18] != RGB565(180, 255, 255) || fb[55][53] != COLOR_FAINT ||
+	    fb[64][18] != COLOR_FAINT) {
+		printf("FAIL: central RX meter level or standby TX meter is wrong\n");
+		return 1;
+	}
 	snprintf(path, sizeof path, "%s/main_rx.ppm", dir);
 	dump(path);
 
@@ -228,14 +234,31 @@ int main(int argc, char **argv)
 		for (int i = 0; i < 3; i++) {
 			t.mic = (uint8_t)(1 + lit[i]);
 			UI_MainDraw(&t, i == 0);
+			if (i == 0 && (fb[64][18] != RGB565(255, 245, 175) || fb[64][53] != RGB565(125, 20, 45))) {
+				printf("FAIL: central TX meter does not reflect HIGH power\n");
+				return 1;
+			}
 			snprintf(path, sizeof path, "%s/main_tx_mic%d.ppm", dir, i);
 			dump(path);
 		}
+		t.side[0].high_power = false;
+		UI_MainDraw(&t, false);
+		if (fb[64][33] != RGB565(255, 155, 45) || fb[64][38] != COLOR_FAINT) {
+			printf("FAIL: central TX meter does not reflect LOW power\n");
+			return 1;
+		}
+		gNightVisionOn = true;
+		UI_MainDraw(&t, true);
+		if (fb[64][18] != NIGHT_VISION_METER_0 || fb[64][33] != NIGHT_VISION_METER_3) {
+			printf("FAIL: central TX meter does not use the night-vision gradient\n");
+			return 1;
+		}
+		gNightVisionOn = false;
 		t.mic = 0;
-		UI_MainDraw(&t, false);   /* the meter goes when the transmission ends */
+		UI_MainDraw(&t, true);
 		snprintf(path, sizeof path, "%s/main_tx_mic_off.ppm", dir);
 		dump(path);
-		UI_MainDraw(&v, true);
+		UI_MainDraw(&v, true);    /* restore the scene after the night-vision check */
 	}
 
 	/* B active, typing a frequency, scanning, low battery, airband AM on A */
