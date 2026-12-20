@@ -126,6 +126,15 @@ static void dump(const char *path)
 	fclose(f);
 }
 
+static unsigned region_ink(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t bg)
+{
+	unsigned count = 0;
+	for (uint8_t row = y; row < y + h; row++)
+		for (uint8_t col = x; col < x + w; col++)
+			count += fb[row][col] != bg;
+	return count;
+}
+
 static void side(UiSide_t *s, uint32_t f, const char *label, int tone_kind, const char *tone)
 {
 	memset(s, 0, sizeof *s);
@@ -150,9 +159,15 @@ int main(int argc, char **argv)
 	v.side[1].narrow = true;
 	v.side[0].meter = 1;
 	v.side[0].squelch = 3; v.side[1].squelch = 5; v.battery = 3;
+	v.battery_mv = 8200;
 	v.bottom[0] = 0;
 	v.bottom_color = COLOR_DIM;
 	UI_MainDraw(&v, true);
+	if (!region_ink(1, 0, 104, 5, COLOR_BAR) || !region_ink(34, 6, 20, 5, COLOR_BAR) ||
+	    !region_ink(57, 6, 48, 5, COLOR_BAR)) {
+		printf("FAIL: compact brand, battery voltage, or band tag is missing from the header\n");
+		return 1;
+	}
 	snprintf(path, sizeof path, "%s/main_idle.ppm", dir);
 	dump(path);
 	{
@@ -205,6 +220,8 @@ int main(int argc, char **argv)
 	/* receiving on A, dual watch and lamp on, then B in channel mode with DCS and a shift */
 	v.side[0].state = UI_STATE_RX;
 	v.side[0].meter = 6;
+	v.rssi_valid = true;
+	v.rssi_dbm = -95;
 	v.dual_watch = v.lamp = v.locked = v.scan = v.warning = true;
 	v.fkey = UI_F_KEY;
 	strcpy(v.battery_text, "100%");               /* MENU -> BATTERY: PERCENT; every status icon on */
@@ -215,8 +232,8 @@ int main(int argc, char **argv)
 	v.bottom_color = COLOR_WARN;
 	UI_MainDraw(&v, false);
 	if (fb[55][18] != RGB565(180, 255, 255) || fb[55][53] != COLOR_FAINT ||
-	    fb[64][18] != COLOR_FAINT) {
-		printf("FAIL: central RX meter level or standby TX meter is wrong\n");
+	    fb[64][18] != COLOR_FAINT || !region_ink(62, 52, 42, 7, COLOR_BG)) {
+		printf("FAIL: central RX meter, RSSI readout, or standby TX meter is wrong\n");
 		return 1;
 	}
 	snprintf(path, sizeof path, "%s/main_rx.ppm", dir);
@@ -229,13 +246,15 @@ int main(int argc, char **argv)
 
 		t.side[0].state = UI_STATE_TX;
 		t.side[0].meter = 4;
+		t.tx_seconds = 4;
 		strcpy(t.bottom, "TX 0:42");
 		t.bottom_color = COLOR_TX;
 		for (int i = 0; i < 3; i++) {
 			t.mic = (uint8_t)(1 + lit[i]);
 			UI_MainDraw(&t, i == 0);
-			if (i == 0 && (fb[64][18] != RGB565(255, 245, 175) || fb[64][53] != RGB565(125, 20, 45))) {
-				printf("FAIL: central TX meter does not reflect HIGH power\n");
+			if (i == 0 && (fb[64][18] != RGB565(255, 245, 175) || fb[64][53] != RGB565(125, 20, 45) ||
+			               !region_ink(104, 61, 24, 7, COLOR_BG))) {
+				printf("FAIL: central TX meter or elapsed-time readout does not reflect HIGH power\n");
 				return 1;
 			}
 			snprintf(path, sizeof path, "%s/main_tx_mic%d.ppm", dir, i);

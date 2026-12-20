@@ -60,7 +60,11 @@ typedef struct {
 	uint8_t  fkey;          /* UI_F_ (ui/status.h) */
 	bool     dual_watch, scan, scan_hold, lamp, strobe, warning, locked;
 	int8_t   battery;       /* 0..4 bars, -1 unknown */
+	uint16_t battery_mv;    /* live voltage, independently of the battery display setting */
+	int16_t  rssi_dbm;      /* most recent BK4819 reading in dBm */
+	uint16_t tx_seconds;    /* elapsed seconds in the current transmit session */
 	bool     battery_low, battery_hide;
+	bool     rssi_valid;
 	uint16_t timer;         /* as in UiStatus_t */
 	char     battery_text[6];   /* "84%" or "4.1V" shown instead of the battery icon; "" = the icon */
 	uint8_t  mic;           /* microphone meter while transmitting: 0 = none, else 1 + the segments lit (0..UI_MIC_SEGS) */

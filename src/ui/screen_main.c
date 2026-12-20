@@ -9,6 +9,8 @@
 #include "ui/font9x12.h"
 #include "ui/font6x6.h"
 #include "app/night_vision.h"
+#include "ui/compact.h"
+#include "ui/branding.h"
 
 #define BAR_H     11u
 #define PANEL_Y0  13u
@@ -95,53 +97,86 @@ static uint8_t pill(uint8_t x, uint8_t y, const char *text, uint16_t fill)
 	return pill_on(x, y, text, fill, COLOR_BG);
 }
 
-static void flag_icon(const Icon_t *icon, uint8_t x, bool on, uint16_t color)
+static const char *band_tag(uint32_t freq)
 {
-	if (on)
-		UI_DrawIcon(icon, x, 1, color, COLOR_BAR);
-	else
-		ST7735S_FillRect(x, 1, icon->w, icon->h, COLOR_BAR);
+	if (freq >= 14400000u && freq <= 14800000u)
+		return "HAM 144";
+	if (freq >= 11800000u && freq < 13600000u)
+		return "AIR 118-136";
+	if (freq >= 13600000u && freq <= 17400000u)
+		return "GOV 136-174";
+	if (freq >= 40000000u && freq <= 52000000u)
+		return "UHF";
+	return "OTH";
 }
 
-static void draw_battery(const UiMain_t *v)
+static void voltage_text(uint16_t millivolts, char b[6])
 {
-	UiStatus_t s = { .battery = v->battery, .battery_low = v->battery_low, .battery_hide = v->battery_hide,
-	                 .timer = v->timer };
+	char *p = b;
+	uint16_t volts = millivolts / 1000u;
 
-	for (unsigned i = 0; i < sizeof s.battery_text; i++)
-		s.battery_text[i] = v->battery_text[i];
-	UI_DrawBattery(&s);                  /* the same as on every other screen (ui/status.c) */
+	if (!millivolts) {
+		b[0] = '-'; b[1] = '-'; b[2] = '.'; b[3] = '-'; b[4] = 'V'; b[5] = 0;
+		return;
+	}
+	if (volts >= 10u)
+		*p++ = (char)('0' + volts / 10u);
+	*p++ = (char)('0' + volts % 10u);
+	*p++ = '.';
+	*p++ = (char)('0' + millivolts / 100u % 10u);
+	*p++ = 'V';
+	*p = 0;
+}
+
+static void draw_compact_status(const UiMain_t *v, uint16_t bg)
+{
+	if (v->fkey == UI_F_KEY)
+		UI_PrintCompact("F", 1, 6, COLOR_WARN, bg);
+	else if (v->fkey == UI_F_NEWS)
+		UI_PrintCompact("N", 1, 6, COLOR_WARN, bg);
+	else if (v->fkey == UI_F_BT)
+		UI_PrintCompact("BT", 1, 6, COLOR_INFO, bg);
+	else if (v->fkey == UI_F_BT_WAITS)
+		UI_PrintCompact("W", 1, 6, COLOR_DIM, bg);
+	if (v->dual_watch)
+		UI_PrintCompact("DW", 5, 6, COLOR_INFO, bg);
+	if (v->scan)
+		UI_PrintCompact("S", 14, 6, v->scan_hold ? COLOR_RX : COLOR_WARN, bg);
+	if (v->lamp)
+		UI_PrintCompact("L", 18, 6, v->strobe ? COLOR_TX : COLOR_WARN, bg);
+	if (v->warning)
+		UI_PrintCompact("!", 22, 6, COLOR_TX, bg);
+	if (v->locked)
+		UI_PrintCompact("K", 26, 6, COLOR_WARN, bg);
 }
 
 static void draw_status(const UiMain_t *v, bool full)
 {
 	const UiMain_t *o = &s_shown;
+	uint16_t bg = gNightVisionOn ? COLOR_BG : COLOR_BAR;
+	char voltage[6];
+	uint32_t f = v->side[v->rf_side & 1u].freq;
+	uint32_t old_f = o->side[o->rf_side & 1u].freq;
 
 	if (full) {
-		ST7735S_FillRect(0, 0, LCD_WIDTH, BAR_H, COLOR_BAR);
+		ST7735S_FillRect(0, 0, LCD_WIDTH, BAR_H, bg);
+		UI_PrintCompact(UI_BRAND_TEXT, 1, 0, COLOR_TEXT, bg);
 	}
-	/* F at the far left, as on every screen (ui/status.h) */
-	if (full || v->fkey != o->fkey)
-		UI_DrawFKey(v->fkey);
-	/* no volume: the radio has a knob; squelch is each side's, in its tags. Dual watch as a tag */
-	if (full || v->dual_watch != o->dual_watch) {
-		if (v->dual_watch)
-			pill_on(12, 1, "DW", COLOR_INFO, COLOR_BAR);
-		else
-			ST7735S_FillRect(12, 1, 15, 9, COLOR_BAR);
+	if (full || v->fkey != o->fkey || v->dual_watch != o->dual_watch || v->scan != o->scan ||
+	    v->scan_hold != o->scan_hold || v->lamp != o->lamp || v->strobe != o->strobe ||
+	    v->warning != o->warning || v->locked != o->locked) {
+		ST7735S_FillRect(0, 6, 31, 5, bg);
+		draw_compact_status(v, bg);
 	}
-	/* the icons sit left of x 102 so a battery percentage ("100%", from x 103) has room */
-	if (full || v->scan != o->scan || v->scan_hold != o->scan_hold)
-		flag_icon(&ICON_STATUS_SCAN, 58, v->scan, v->scan_hold ? COLOR_RX : COLOR_WARN);
-	if (full || v->lamp != o->lamp || v->strobe != o->strobe)
-		flag_icon(&ICON_STATUS_LAMP, 69, v->lamp, v->strobe ? COLOR_TX : COLOR_WARN);
-	if (full || v->warning != o->warning)
-		flag_icon(&ICON_STATUS_WARNING, 80, v->warning, COLOR_TX);
-	if (full || v->locked != o->locked)
-		flag_icon(&ICON_STATUS_LOCK, 92, v->locked, COLOR_WARN);
-	if (full || v->battery != o->battery || v->battery_low != o->battery_low || v->battery_hide != o->battery_hide
-	    || v->timer != o->timer || differ(v->battery_text, o->battery_text))
-		draw_battery(v);
+	if (full || v->battery_mv != o->battery_mv) {
+		ST7735S_FillRect(34, 6, 20, 5, bg);
+		voltage_text(v->battery_mv, voltage);
+		UI_PrintCompact(voltage, 34, 6, v->battery_low ? COLOR_TX : COLOR_TEXT, bg);
+	}
+	if (full || v->rf_side != o->rf_side || f != old_f) {
+		ST7735S_FillRect(57, 6, 48, 5, bg);
+		UI_PrintCompact(band_tag(f), 57, 6, COLOR_INFO, bg);
+	}
 }
 
 /* ------------------------------------------------------------------------------------------- side panels */
@@ -557,17 +592,41 @@ static void draw_mic(int8_t lit, uint8_t x0)
 	}
 }
 
-static const char *band_label(uint32_t freq)
+static void rssi_text(const UiMain_t *v, char b[10])
 {
-	if (freq >= 14400000u && freq <= 14800000u)
-		return "HAM 144";
-	if (freq >= 11800000u && freq < 13600000u)
-		return "AIR 118-136";
-	if (freq >= 13600000u && freq <= 17400000u)
-		return "GOV 136-174";
-	if (freq >= 40000000u && freq <= 52000000u)
-		return "UHF";
-	return "OTHER";
+	char *p = b;
+	int value = v->rssi_dbm;
+
+	if (!v->rssi_valid) {
+		b[0] = '-'; b[1] = '-'; b[2] = 'd'; b[3] = 'B'; b[4] = 'm'; b[5] = 0;
+		return;
+	}
+	if (value < 0) {
+		*p++ = '-';
+		value = -value;
+	}
+	if (value >= 100)
+		*p++ = (char)('0' + value / 100u);
+	if (value >= 10)
+		*p++ = (char)('0' + value / 10u % 10u);
+	*p++ = (char)('0' + value % 10u);
+	*p++ = 'd'; *p++ = 'B'; *p++ = 'm'; *p = 0;
+}
+
+static void tx_time_text(uint16_t seconds, char b[5])
+{
+	if (seconds > 999u)
+		seconds = 999u;
+	if (seconds >= 100u) {
+		b[0] = (char)('0' + seconds / 100u);
+		b[1] = (char)('0' + seconds / 10u % 10u);
+		b[2] = (char)('0' + seconds % 10u);
+		b[3] = 's'; b[4] = 0;
+	} else {
+		b[0] = (char)('0' + seconds / 10u);
+		b[1] = (char)('0' + seconds % 10u);
+		b[2] = 's'; b[3] = 0;
+	}
 }
 
 static uint8_t center_rx_bars(const UiMain_t *v)
@@ -591,10 +650,11 @@ static bool center_rx_changed(const UiMain_t *v)
 	const UiSide_t *s = &v->side[v->rf_side & 1u];
 	const UiSide_t *o = &s_shown.side[s_shown.rf_side & 1u];
 
-	return v->rf_side != s_shown.rf_side || s->state != o->state || s->meter != o->meter || s->freq != o->freq;
+	return v->rf_side != s_shown.rf_side || s->state != o->state || s->meter != o->meter ||
+	       v->rssi_valid != s_shown.rssi_valid || v->rssi_dbm != s_shown.rssi_dbm;
 }
 
-static bool center_tx_changed(const UiMain_t *v)
+static bool center_tx_bars_changed(const UiMain_t *v)
 {
 	const UiSide_t *s = &v->side[v->rf_side & 1u];
 	const UiSide_t *o = &s_shown.side[s_shown.rf_side & 1u];
@@ -602,14 +662,22 @@ static bool center_tx_changed(const UiMain_t *v)
 	return v->rf_side != s_shown.rf_side || s->state != o->state || s->high_power != o->high_power;
 }
 
-static void draw_center_rx(const UiMain_t *v, bool labels)
+static bool center_tx_text_changed(const UiMain_t *v)
 {
-	const UiSide_t *s = &v->side[v->rf_side & 1u];
+	return center_tx_bars_changed(v) || v->tx_seconds != s_shown.tx_seconds;
+}
 
-	if (labels) {
+static void draw_center_rx(const UiMain_t *v, bool readout, bool bars)
+{
+	char text[10];
+
+	if (readout) {
+		rssi_text(v, text);
 		UI_PrintPadded("RX", 2, CENTER_Y, COLOR_INFO, COLOR_BG, 2);
-		UI_PrintPadded(band_label(s->freq), 62, CENTER_Y, COLOR_DIM, COLOR_BG, 11);
+		UI_PrintPadded(text, 62, CENTER_Y, COLOR_DIM, COLOR_BG, 9);
 	}
+	if (!bars)
+		return;
 	for (uint8_t i = 0; i < CENTER_SEGMENTS; i++) {
 		uint16_t c = gNightVisionOn ? NIGHT_GRADIENT[i] : RX_GRADIENT[i];
 		uint8_t x = (uint8_t)(CENTER_SEG_X + i * CENTER_SEG_STEP);
@@ -618,15 +686,21 @@ static void draw_center_rx(const UiMain_t *v, bool labels)
 	}
 }
 
-static void draw_center_tx(const UiMain_t *v, bool label)
+static void draw_center_tx(const UiMain_t *v, bool label, bool bars)
 {
 	const UiSide_t *s = &v->side[v->rf_side & 1u];
 	const char *power = s->high_power ? "HIGH" : "LOW";
+	char time[5];
 
 	if (label) {
+		tx_time_text(v->tx_seconds, time);
 		UI_PrintPadded("TX", 2, (uint8_t)(CENTER_Y + CENTER_ROW_STEP), COLOR_INFO, COLOR_BG, 2);
 		UI_PrintPadded(power, 62, (uint8_t)(CENTER_Y + CENTER_ROW_STEP), COLOR_WARN, COLOR_BG, 4);
+		UI_PrintPadded(time, 104, (uint8_t)(CENTER_Y + CENTER_ROW_STEP),
+		               s->state == UI_STATE_TX ? COLOR_TX : COLOR_DIM, COLOR_BG, 4);
 	}
+	if (!bars)
+		return;
 	for (uint8_t i = 0; i < CENTER_SEGMENTS; i++) {
 		uint16_t c = gNightVisionOn ? NIGHT_GRADIENT[i] : TX_GRADIENT[i];
 		uint8_t x = (uint8_t)(CENTER_SEG_X + i * CENTER_SEG_STEP);
@@ -649,10 +723,16 @@ static void draw_center(const UiMain_t *v, bool full)
 		ST7735S_FillRect(0, CENTER_Y, LCD_WIDTH, CENTER_ROW_STEP * CENTER_ROWS, COLOR_BG);
 	if (full || rescanning || center_rx_changed(v))
 		draw_center_rx(v, full || rescanning || v->rf_side != s_shown.rf_side ||
-		               v->side[v->rf_side & 1u].freq != s_shown.side[s_shown.rf_side & 1u].freq);
-	if (full || rescanning || center_tx_changed(v))
+		               v->rssi_valid != s_shown.rssi_valid || v->rssi_dbm != s_shown.rssi_dbm,
+		               full || rescanning || v->rf_side != s_shown.rf_side ||
+		               v->side[v->rf_side & 1u].state != s_shown.side[s_shown.rf_side & 1u].state ||
+		               v->side[v->rf_side & 1u].meter != s_shown.side[s_shown.rf_side & 1u].meter);
+	if (full || rescanning || center_tx_bars_changed(v) || center_tx_text_changed(v))
 		draw_center_tx(v, full || rescanning || v->rf_side != s_shown.rf_side ||
-		               v->side[v->rf_side & 1u].high_power != s_shown.side[s_shown.rf_side & 1u].high_power);
+		               v->side[v->rf_side & 1u].state != s_shown.side[s_shown.rf_side & 1u].state ||
+		               v->side[v->rf_side & 1u].high_power != s_shown.side[s_shown.rf_side & 1u].high_power ||
+		               v->tx_seconds != s_shown.tx_seconds,
+		               full || rescanning || center_tx_bars_changed(v));
 }
 
 /* ------------------------------------------------------------------------------------------- whole screen */

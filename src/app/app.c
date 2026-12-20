@@ -82,6 +82,8 @@
 #include "driver/wire.h"
 #include "driver/uart.h"
 #include "ui/helper.h"
+#include "ui/compact.h"
+#include "ui/branding.h"
 #include "ui/textentry.h"
 #include "ui/screen_main.h"
 #include "ui/screen_help.h"
@@ -890,6 +892,14 @@ static void main_view(UiMain_t *v)
 	side_view(&v->side[other], other, &o->vfo, o->mr, o->ch, o->name);
 	v->active = s_active;
 	v->rf_side = tuned;
+	v->battery_mv = BATTERY_Millivolts();
+	v->rssi_dbm = (int16_t)((int)RADIO_Rssi() / 2 - 160);
+	v->rssi_valid = st == RADIO_RX_OPEN && !BCAST_On();
+	if (st == RADIO_TX) {
+		uint32_t seconds = s_trx_ms / 1000u;
+		v->tx_seconds = seconds > 999u ? 999u : (uint16_t)seconds;
+	} else
+		v->tx_seconds = 0;
 	if (!s_peek || s_peek_held) {
 		UiSide_t *u = &v->side[tuned];
 		u->state = st == RADIO_TX ? UI_STATE_TX : st == RADIO_RX_OPEN ? UI_STATE_RX : UI_STATE_IDLE;
@@ -4318,28 +4328,37 @@ static bool splash(void)
 	uint8_t *const b = gScratch;         /* 8 rows a piece; only at power-on, when nothing has the scratch RAM yet
 	                                      * (a buffer of its own made the build with FM transmit too big for the RAM) */
 	enum { SPLASH_PIECE = 2048 };
-	bool blank = true;
+	bool picture = false;
 
-	EXTFLASH_Read(SPLASH_ADDR, b, SPLASH_PIECE);
-	for (unsigned i = 0; i < SPLASH_PIECE && blank; i++)
-		blank = b[i] == 0xFFu;
-	if (blank)
-		return false;
+	if (s_xf_ok) {
+		bool blank = true;
+		EXTFLASH_Read(SPLASH_ADDR, b, SPLASH_PIECE);
+		for (unsigned i = 0; i < SPLASH_PIECE && blank; i++)
+			blank = b[i] == 0xFFu;
+		picture = !blank;
+	}
 	/* drawn in the dark, then the backlight on, so it shows all at once (drawn in sight it built up row by row,
 	 * Sean, 2026-11-27) */
 	BACKLIGHT_Set(false);
 	/* a few rows at a time: the flash and the LCD share SPI1 (the LCD's pixels go out by DMA), so each read finishes
 	 * before its rows are drawn and each window ends before the next read (Sean, 2026-11-27: reading inside one
 	 * open window drew two white rows, then black, then the radio restarted) */
-	for (uint32_t a = 0; a < 128u * 128u * 2u; a += SPLASH_PIECE) {
-		if (a)
-			EXTFLASH_Read(SPLASH_ADDR + a, b, SPLASH_PIECE);
-		ST7735S_SetWindow(0, (uint8_t)(a / 256u), 128, (uint8_t)(SPLASH_PIECE / 256u));   /* 256 bytes a row */
-		for (unsigned i = 0; i < SPLASH_PIECE; i += 2u)
-			ST7735S_PushPixel((uint16_t)(b[i] | b[i + 1u] << 8));
-		ST7735S_End();
-		SYSTEM_WatchdogClear();
+	if (picture) {
+		for (uint32_t a = 0; a < 128u * 128u * 2u; a += SPLASH_PIECE) {
+			if (a)
+				EXTFLASH_Read(SPLASH_ADDR + a, b, SPLASH_PIECE);
+			ST7735S_SetWindow(0, (uint8_t)(a / 256u), 128, (uint8_t)(SPLASH_PIECE / 256u));   /* 256 bytes a row */
+			for (unsigned i = 0; i < SPLASH_PIECE; i += 2u)
+				ST7735S_PushPixel((uint16_t)(b[i] | b[i + 1u] << 8));
+			ST7735S_End();
+			SYSTEM_WatchdogClear();
+		}
+	} else {
+		ST7735S_FillRect(0, 0, LCD_WIDTH, LCD_HEIGHT, COLOR_BG);
 	}
+	ST7735S_FillRect(0, 98, LCD_WIDTH, 30, COLOR_BG);
+	UI_PrintCompact(UI_BRAND_TEXT, 12, 101, COLOR_TEXT, COLOR_BG);
+	UI_PrintCompact(UI_BRAND_TIMESTAMP, 32, 112, COLOR_TEXT, COLOR_BG);
 	BACKLIGHT_Set(true);
 	return true;
 }
@@ -4732,7 +4751,7 @@ void APP_Init(void)
 #endif
 	/* The radio's own power-on picture while the beeps' audio starts (Sean, 2026-11-27; ROADMAP 4.8). After
 	 * PROGRAM_Init, which starts the LCD again (its pin check) and so cleared a picture drawn before it. */
-	bool splash_on = s_xf_ok && !CRASH_Safe() && splash();
+	bool splash_on = !CRASH_Safe() && splash();
 	uint32_t splash_t0 = SYSTEM_Ms();    /* held from when it shows */
 #if APP_FM_ENABLE
 	if (!CRASH_Safe())
