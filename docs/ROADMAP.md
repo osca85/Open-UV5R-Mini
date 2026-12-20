@@ -18,7 +18,7 @@ person tried it on one; everything else is tested on the PC or in the emulator o
 | Install and recovery | cable update mode at 9600, both ways (1.4, 1.6); the web flasher, stock to ours (6.8); ROM rescue through the `G M P` pads (1.8) | rescue from MENU → ABOUT `*` (1.7); flashing stock or your own file from the page (6.8) |
 | Updates in parts | layout 3, apps and system updates into the running radio (1.10) | the external flash for apps (6.14) |
 | Everyday radio | receive and transmit, channels, menu, squelch, tones, power-on picture, dual watch, sleep, waking for the charger | scanning, CHIRP over the cable (5.3), USB and AM FIX (3.6) |
-| Green night vision and central RX/TX meters | | OFF at boot; MENU held 5 s; dual central bars use RX strength and the selected LOW/HIGH TX power, with green night-mode gradients; host checks and radio trial pending |
+| Green night vision and central RX/TX meters | | OFF at boot; MENU held 5 s; dual central bars use RX strength and selected LOW/HIGH TX power, with green night-mode gradients; host preview, filter, flash guards, and NRF/NRFB release/debug builds pass in CI; radio trial pending |
 | Scan progress display | | Scan progress uses the selected display mode and real eligible-list position. See [scan-display behavior](SCAN-DISPLAY.md). |
 | App storage capacity | | Revision 2 supports 4076-byte records in the existing sectors; host-tested, hardware latency pending. |
 | FM broadcast | FM RADIO (3.9), RDS, weakly (3.10), broadcast FM in the VFO (3.13), FM transmit into a dummy load (3.11, off by default) | |
