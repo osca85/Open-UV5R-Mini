@@ -18,7 +18,7 @@ static void check(bool passed, const char *name)
 
 int main(void)
 {
-	check(gNightVisionOn, "mode is enabled by default at boot");
+	check(!gNightVisionOn, "normal screen mode is enabled by default at boot");
 	gNightVisionOn = false;
 	check(NightVision_FilterColor(0xFFFFu) == 0xFFFFu, "disabled: preserves source color");
 	check(NightVision_FilterColor(THEME_DEFAULT_FAINT) == THEME_DEFAULT_FAINT, "disabled: preserves inactive meter color");

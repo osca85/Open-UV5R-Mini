@@ -37,7 +37,7 @@ uint8_t gBacklightLevel;
 
 #define NO_APP 0xFFu
 static uint8_t s_app = NO_APP;           /* the open app's level, or the setting's */
-static bool s_night_vision = true;
+static bool s_night_vision;
 
 static uint32_t percent(void) { return s_night_vision ? 100u : s_app != NO_APP ? s_app : PERCENT[gBacklightLevel & 3u]; }
 static uint32_t duty_ticks(void) { return PERIOD * percent() / 100u; }

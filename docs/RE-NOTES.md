@@ -133,7 +133,7 @@ Pins: **CS = PB5** (GPIO 21), **RESET = PB4** (GPIO 20), **backlight = PB7** (ac
 **SCK = PB0, MOSI = PB1** (SPI1 at 0x1E1D00, port A; the stock's SPI base table at 0x01E64A90 is
 SPI0/1/2 = 0x1E1C00/0x1E1D00/0x1E1E00, and the BR23 SDK's pin table gives SPI1 port A = PB0/PB1/PB2).
 
-The global green night-vision mode is ON at boot. Software RGB565 filtering in `src/app/night_vision.c` is applied to
+The global green night-vision mode is OFF at boot. Software RGB565 filtering in `src/app/night_vision.c` is applied to
 text and at the LCD pixel and rectangle paths. It leaves black unchanged, maps the inactive meter color to `0x0320`,
 and maps other nonblack colors to `0x07E0`. Hold MENU for 5 s on the main screen to toggle it; while enabled the
 system holds the backlight at 100% and prevents normal sleep.

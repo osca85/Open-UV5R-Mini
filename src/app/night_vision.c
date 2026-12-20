@@ -2,7 +2,7 @@
 #include "app/night_vision.h"
 #include "ui/theme.h"
 
-bool gNightVisionOn = true;
+bool gNightVisionOn = false;
 
 uint16_t NightVision_FilterColor(uint16_t color)
 {
