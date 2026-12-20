@@ -28,7 +28,7 @@ SRC := $(FW_SRC)
 include src/module/modules.mk
 SYS_SRC := $(filter-out $(MODULE_SRC) src/update/update.c src/update/update_radio.c,$(FW_SRC))
 SYS_ASM := src/start.S src/module/api.S
-CORE_SRC := src/core/core.c src/patch/patch.c src/update/update.c src/update/update_radio.c src/app/scratch.c \
+CORE_SRC := src/core/core.c src/patch/patch.c src/update/update.c src/update/update_radio.c src/app/scratch.c src/app/night_vision.c \
             src/variant/nrf.c src/board.c src/ui/font.c src/ui/helper.c \
             src/driver/uart.c src/driver/flash.c src/driver/gpio.c src/driver/keyboard.c src/driver/st7735s.c \
             src/driver/spi1.c src/driver/extflash.c src/driver/system.c src/driver/mem.c src/driver/io.c
@@ -310,6 +310,7 @@ check:
 	$(PYTHON) tests/ui_preview.py --names16
 	$(PYTHON) tests/zones_host.py
 	$(PYTHON) tests/theme_host.py
+	$(PYTHON) tests/night_vision_host.py
 	$(PYTHON) tests/userfont_host.py
 	$(PYTHON) tests/trim_wire_host.py
 	$(PYTHON) tests/nrfb_regs_host.py

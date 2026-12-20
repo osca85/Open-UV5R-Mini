@@ -16,6 +16,7 @@
 #include "app/input.h"
 #include "app/io.h"
 #include "app/light.h"
+#include "app/night_vision.h"
 #include "app/rf.h"
 #include "app/serial.h"
 #include "app/serialguard.h"
@@ -3994,22 +3995,23 @@ static bool       s_wait_release;
 
 /* Most keys act when pressed. Keys with a second job held act when let go if they were let go soon enough, or as
  * KEY_LONG(key) once held KEY_LONG_MS (as on the UV-K5): the lamp (help), * (held: the key lock, printed on the key),
- * and on the main screen the digits, # (F; held: scan) and the keys with a hold in BUTTON MAP (key_fn); EXIT on an app in the menu (held: delete it). */
+ * and on the main screen the digits, # (F; held: scan) and the keys with a hold in BUTTON MAP (key_fn); MENU also
+ * waits for release so a five-second hold can toggle night vision. */
 static bool key_holds(KEY_Code_t k)
 {
 	if (k == KEY_STAR || k == KEY_ACT_LAMP)
 		return true;
 	if (s_screen == SCREEN_MENU && k == KEY_ACT_EXIT)
 		return menu_on_app() && !s_menu_del && !s_menu_num_len;
-	return s_screen == SCREEN_MAIN && (KEY_Digit(k) >= 0 || k == KEY_HASH || (k == KEY_ACT_AB && s_key_act[K_AB])
-	                                   || (k == KEY_ACT_VM && s_key_act[K_VM]) || (k == KEY_ACT_MENU && s_key_act[K_MENU]));
+	return s_screen == SCREEN_MAIN && (k == KEY_ACT_MENU || KEY_Digit(k) >= 0 || k == KEY_HASH
+	                                   || (k == KEY_ACT_AB && s_key_act[K_AB]) || (k == KEY_ACT_VM && s_key_act[K_VM]));
 }
 
 static KEY_Code_t key_event(void)
 {
 	static KEY_Code_t last = KEY_INVALID, queued = KEY_INVALID, cand = KEY_INVALID;
 	static uint16_t held, rep, cand_ms;  /* ms */
-	static bool pend, fired;             /* last waits for its let-go; its held job was done (or not wanted) */
+	static bool pend, fired, menu_night_vision_fired; /* last waits for release; its held job may have fired */
 	KEY_Code_t raw = KEYBOARD_Poll(), k, out = KEY_INVALID;
 
 #if MON_ENABLE
@@ -4030,6 +4032,7 @@ static KEY_Code_t key_event(void)
 			s_wait_release = false;
 		last = queued = KEY_INVALID;
 		pend = false;
+		menu_night_vision_fired = false;
 		return KEY_INVALID;
 	}
 	if (queued != KEY_INVALID) {             /* a press that came with another key's let-go */
@@ -4038,11 +4041,16 @@ static KEY_Code_t key_event(void)
 		return out;
 	}
 	if (k != last) {
-		if (pend && !fired)
-			out = last;                      /* let go soon enough: the tap */
+		if (pend && !fired) {
+			if (last == KEY_ACT_MENU && s_screen == SCREEN_MAIN && held >= KEY_LONG_MS && s_key_act[K_MENU] != KA_NONE)
+				out = KEY_LONG(last);         /* MENU HOLD still runs on release, unless the five-second mode fired */
+			else
+				out = last;                  /* let go soon enough: the tap */
+		}
 		last = k;
 		held = rep = 0;
 		pend = fired = false;
+		menu_night_vision_fired = false;
 		if (k != KEY_INVALID) {
 			if (key_holds(k))
 				pend = true;
@@ -4068,7 +4076,17 @@ static KEY_Code_t key_event(void)
 		fired = true;
 		return KEY_ACT_LOCK;                 /* * held: lock or unlock the keys */
 	}
-	if (pend && !fired && k != KEY_STAR && held >= KEY_LONG_MS) {
+	if (pend && !menu_night_vision_fired && k == KEY_ACT_MENU && s_screen == SCREEN_MAIN && held >= 5000u) {
+		fired = true;
+		menu_night_vision_fired = true;
+		return KEY_ACT_NIGHT_VISION;
+	}
+	if (pend && !fired && k == KEY_ACT_MENU && s_screen == SCREEN_MAIN && s_key_act[K_MENU] == KA_MONITOR
+	    && held >= KEY_LONG_MS) {
+		fired = true;
+		return KEY_LONG(k);
+	}
+	if (pend && !fired && k != KEY_STAR && !(k == KEY_ACT_MENU && s_screen == SCREEN_MAIN) && held >= KEY_LONG_MS) {
 		fired = true;
 		return KEY_LONG(k);
 	}
@@ -4756,6 +4774,12 @@ static void light_tick(void)
 {
 	uint8_t bl = gStock.raw[SET_BACKLIGHT];
 
+	if (gNightVisionOn) {
+		s_light_ms = 0;
+		s_light_on = true;
+		BACKLIGHT_Set(true);
+		return;
+	}
 	if (!bl || bl >= sizeof BACKLIGHT_S / sizeof BACKLIGHT_S[0] || !s_light_on)
 		return;
 	if ((s_light_ms += APP_TICK_MS) >= 1000u * BACKLIGHT_S[bl]) {
@@ -6114,6 +6138,16 @@ void APP_Tick(void)
 		flat_key();
 	if (k != KEY_INVALID || s_key_held != KEY_INVALID)   /* a press lights the screen and still does its job */
 		light_wake();
+	if (k == KEY_ACT_NIGHT_VISION) {
+		gNightVisionOn = !gNightVisionOn;
+		BACKLIGHT_NightVision(gNightVisionOn);
+		s_light_ms = 0;
+		s_light_on = true;
+		s_idle_ms = 0;
+		s_idle_sleep_ms = 0;
+		s_redraw = true;
+		k = KEY_INVALID;
+	}
 	/* Key lock (stock setting 0x1B, kept across power-off): * held 1 s locks and unlocks; while locked, only PTT
 	 * works. Auto lock (setting 0x10): locks after KEY_AUTOLOCK_MS on the main screen with no key (our timing). */
 	if (k == KEY_ACT_LOCK) {
@@ -6259,7 +6293,7 @@ void APP_Tick(void)
 		saving = s_save_due;             /* a change still to be written: stay awake until it is */
 #endif
 		/* every screen sleeps the same way (Sean, 2026-11-27); an app keeps running with its screen off */
-		sleep_tick(RF_SessionActive() || UPD_KeepsLight() || ptt || s_key_held != KEY_INVALID || RADIO_State() != RADIO_RX || SCAN_Active() || s_tscan
+		sleep_tick(gNightVisionOn || RF_SessionActive() || UPD_KeepsLight() || ptt || s_key_held != KEY_INVALID || RADIO_State() != RADIO_RX || SCAN_Active() || s_tscan
 		           || s_entry_len || s_eot || s_tail_ms || saving);
 	}
 	if (s_news_ms) {
