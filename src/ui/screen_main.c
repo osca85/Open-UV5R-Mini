@@ -398,7 +398,8 @@ static void draw_side(const UiMain_t *v, uint8_t n, bool full)
 	bool scanning = scan_panel(v, n), scanned = scan_panel(&s_shown, n);
 	if (scanning != scanned) {
 		ST7735S_FillRect(0, y, LCD_WIDTH,
-		                 v->single ? PANEL_Y0 + 2 * PANEL_H + PANEL_GAP - 1 - y : panel_height(v), COLOR_BG);
+		                 v->single ? PANEL_Y0 + 2 * PANEL_H + PANEL_GAP - 1 - y :
+		                 (uint8_t)(panel_height(v) + (n ? 8u : 0u)), COLOR_BG);
 		full = true;
 	}
 	if (scanning) {
