@@ -91,6 +91,6 @@ static const ThemePalette_t kThemePalettes[3] = {
 	}
 };
 
-#define THEME_PALETTE() (&kThemePalettes[g_sys.nv_theme % 3])
+#define THEME_PALETTE() (&kThemePalettes[sys.nv_theme % 3])
 
 #endif // NALINV_COLORS_H
