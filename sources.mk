@@ -8,7 +8,7 @@ FW_SRC := src/main.c src/board.c src/variant/nrf.c src/app/app.c src/app/night_v
        src/driver/flash.c src/driver/io.c src/driver/backlight.c src/driver/ledpwm.c src/driver/adc.c src/driver/wire.c src/driver/mem.c src/driver/extflash.c src/driver/spi1.c src/driver/crypt.c \
        src/driver/irq.c src/driver/crash.c \
        src/ui/font.c src/ui/helper.c src/ui/compact.c src/ui/theme.c src/ui/userfont.c src/ui/textentry.c src/ui/icons.c src/ui/screen_main.c src/ui/screen_menu.c src/ui/screen_help.c \
-       src/app/apps.c src/app/spectrum.c src/app/meter.c src/app/chbook.c src/app/sysinfo.c src/app/snake.c \
+       src/app/apps.c src/app/spectrum.c src/app/meter.c src/app/chbook.c src/app/sysinfo.c src/app/snake.c src/app/home.c \
        src/app/fmradio.c src/app/fmdiag.c src/app/bcast.c src/platform/jl_sdk/fmrx.c src/platform/jl_sdk/fm_glue.c src/radio/rds.c \
        src/ui/screen_apps.c src/ui/status.c \
        src/app/monitor.c src/app/monpic.c src/app/remset.c src/app/aprs.c src/radio/ax25.c src/radio/aprs.c src/radio/fskrx.c \
