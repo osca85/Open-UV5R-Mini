@@ -1,8 +1,9 @@
 /* Open-UV5R-Mini: the main screen. Both sides, A and B, are shown at once, each in its own panel.
  *
  *   y 0-10    status bar: F, dual watch, scan, lamp, warning, battery (ui/status.h)
- *   y 13-60   side A: badge, channel label, receive/transmit icon and S-meter; the frequency; mode tags, squelch at the right
- *   y 64-111  side B: the same
+ *   y 13-51   side A: badge, channel label, receive/transmit icon, frequency and mode tags
+ *   y 52-68   central RX and TX segmented meters
+ *   y 69-107  side B: the same
  *   y 116-127 bottom line: DTMF heard and notifications (TX refused, saved, tone match); blank otherwise
  *
  * With `single` set only the active side is shown, in the middle of the screen, with more room between its rows.
@@ -53,12 +54,17 @@ typedef struct {
 #endif
 	UiSide_t side[2];       /* 0 = A, 1 = B */
 	uint8_t  active;        /* the side keys act on */
+	uint8_t  rf_side;        /* the side currently tuned by the radio */
 	bool     single;        /* WATCH MODE SINGLE VFO: only the active side is drawn, with more room */
 	char     entry[10];     /* typed digits, shown large on the active side; "" when not typing */
 	uint8_t  fkey;          /* UI_F_ (ui/status.h) */
 	bool     dual_watch, scan, scan_hold, lamp, strobe, warning, locked;
 	int8_t   battery;       /* 0..4 bars, -1 unknown */
+	uint16_t battery_mv;    /* live voltage, independently of the battery display setting */
+	int16_t  rssi_dbm;      /* most recent BK4819 reading in dBm */
+	uint16_t tx_seconds;    /* elapsed seconds in the current transmit session */
 	bool     battery_low, battery_hide;
+	bool     rssi_valid;
 	uint16_t timer;         /* as in UiStatus_t */
 	char     battery_text[6];   /* "84%" or "4.1V" shown instead of the battery icon; "" = the icon */
 	uint8_t  mic;           /* microphone meter while transmitting: 0 = none, else 1 + the segments lit (0..UI_MIC_SEGS) */

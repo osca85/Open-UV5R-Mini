@@ -8,6 +8,9 @@
 #include "ui/userfont.h"          /* the system font: the core image has the built-in one only */
 #endif
 #include "app/monitor.h"
+#if !CORE_BUILD
+#include "app/night_vision.h"
+#endif
 
 static void draw_char(char c, uint8_t x, uint8_t y, uint16_t fg, uint16_t bg, uint8_t scale)
 {
@@ -55,6 +58,10 @@ static void draw_char(char c, uint8_t x, uint8_t y, uint16_t fg, uint16_t bg, ui
 
 uint8_t UI_PrintString(const char *str, uint8_t x, uint8_t y, uint16_t fg, uint16_t bg, uint8_t scale)
 {
+#if !CORE_BUILD
+	fg = NightVision_FilterColor(fg);
+	bg = NightVision_FilterColor(bg);
+#endif
 	while (*str && x + 6 * scale <= LCD_WIDTH) {
 		draw_char(*str++, x, y, fg, bg, scale);
 		x += 6 * scale;

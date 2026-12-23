@@ -310,6 +310,7 @@ check:
 	$(PYTHON) tests/ui_preview.py --names16
 	$(PYTHON) tests/zones_host.py
 	$(PYTHON) tests/theme_host.py
+	$(PYTHON) tests/night_vision_host.py
 	$(PYTHON) tests/userfont_host.py
 	$(PYTHON) tests/trim_wire_host.py
 	$(PYTHON) tests/nrfb_regs_host.py

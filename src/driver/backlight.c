@@ -37,8 +37,9 @@ uint8_t gBacklightLevel;
 
 #define NO_APP 0xFFu
 static uint8_t s_app = NO_APP;           /* the open app's level, or the setting's */
+static bool s_night_vision;
 
-static uint32_t percent(void) { return s_app != NO_APP ? s_app : PERCENT[gBacklightLevel & 3u]; }
+static uint32_t percent(void) { return s_night_vision ? 100u : s_app != NO_APP ? s_app : PERCENT[gBacklightLevel & 3u]; }
 static uint32_t duty_ticks(void) { return PERIOD * percent() / 100u; }
 
 #define FADE_MS 750u
@@ -108,11 +109,21 @@ static void drive(uint32_t ticks)
 void BACKLIGHT_Set(bool on)
 {
 	s_fade = 0;
-	drive(!on ? 0u : CRASH_Safe() ? PERIOD : duty_ticks());
+	drive(!on && !s_night_vision ? 0u : CRASH_Safe() || s_night_vision ? PERIOD : duty_ticks());
+}
+
+void BACKLIGHT_NightVision(bool on)
+{
+	s_night_vision = on;
+	BACKLIGHT_Set(true);
 }
 
 void BACKLIGHT_FadeOut(void)
 {
+	if (s_night_vision) {
+		BACKLIGHT_Set(true);
+		return;
+	}
 	if (s_fade)
 		return;
 	if (!lit() || CRASH_Safe()) {
@@ -127,6 +138,10 @@ bool BACKLIGHT_Fading(void) { return s_fade != 0u; }
 
 void BACKLIGHT_Refresh(uint16_t ms)
 {
+	if (s_night_vision) {
+		BACKLIGHT_Set(true);
+		return;
+	}
 	if (s_fade) {
 		s_fade = s_fade > ms ? (uint16_t)(s_fade - ms) : 0u;
 		drive(s_fade_from * s_fade / FADE_MS);

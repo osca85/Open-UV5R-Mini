@@ -16,6 +16,7 @@
 #include "app/input.h"
 #include "app/io.h"
 #include "app/light.h"
+#include "app/night_vision.h"
 #include "app/rf.h"
 #include "app/serial.h"
 #include "app/serialguard.h"
@@ -81,6 +82,8 @@
 #include "driver/wire.h"
 #include "driver/uart.h"
 #include "ui/helper.h"
+#include "ui/compact.h"
+#include "ui/branding.h"
 #include "ui/textentry.h"
 #include "ui/screen_main.h"
 #include "ui/screen_help.h"
@@ -888,6 +891,15 @@ static void main_view(UiMain_t *v)
 	side_view(&v->side[s_active], s_active, s_peek ? &s_side[s_active].vfo : &gVfo, s_mr, s_ch, s_ch_name);
 	side_view(&v->side[other], other, &o->vfo, o->mr, o->ch, o->name);
 	v->active = s_active;
+	v->rf_side = tuned;
+	v->battery_mv = BATTERY_Millivolts();
+	v->rssi_dbm = (int16_t)((int)RADIO_Rssi() / 2 - 160);
+	v->rssi_valid = st == RADIO_RX_OPEN && !BCAST_On();
+	if (st == RADIO_TX) {
+		uint32_t seconds = s_trx_ms / 1000u;
+		v->tx_seconds = seconds > 999u ? 999u : (uint16_t)seconds;
+	} else
+		v->tx_seconds = 0;
 	if (!s_peek || s_peek_held) {
 		UiSide_t *u = &v->side[tuned];
 		u->state = st == RADIO_TX ? UI_STATE_TX : st == RADIO_RX_OPEN ? UI_STATE_RX : UI_STATE_IDLE;
@@ -4002,22 +4014,23 @@ static bool       s_wait_release;
 
 /* Most keys act when pressed. Keys with a second job held act when let go if they were let go soon enough, or as
  * KEY_LONG(key) once held KEY_LONG_MS (as on the UV-K5): the lamp (help), * (held: the key lock, printed on the key),
- * and on the main screen the digits, # (F; held: scan) and the keys with a hold in BUTTON MAP (key_fn); EXIT on an app in the menu (held: delete it). */
+ * and on the main screen the digits, # (F; held: scan) and the keys with a hold in BUTTON MAP (key_fn); MENU also
+ * waits for release so a five-second hold can toggle night vision. */
 static bool key_holds(KEY_Code_t k)
 {
 	if (k == KEY_STAR || k == KEY_ACT_LAMP)
 		return true;
 	if (s_screen == SCREEN_MENU && k == KEY_ACT_EXIT)
 		return menu_on_app() && !s_menu_del && !s_menu_num_len;
-	return s_screen == SCREEN_MAIN && (KEY_Digit(k) >= 0 || k == KEY_HASH || (k == KEY_ACT_AB && s_key_act[K_AB])
-	                                   || (k == KEY_ACT_VM && s_key_act[K_VM]) || (k == KEY_ACT_MENU && s_key_act[K_MENU]));
+	return s_screen == SCREEN_MAIN && (k == KEY_ACT_MENU || KEY_Digit(k) >= 0 || k == KEY_HASH
+	                                   || (k == KEY_ACT_AB && s_key_act[K_AB]) || (k == KEY_ACT_VM && s_key_act[K_VM]));
 }
 
 static KEY_Code_t key_event(void)
 {
 	static KEY_Code_t last = KEY_INVALID, queued = KEY_INVALID, cand = KEY_INVALID;
 	static uint16_t held, rep, cand_ms;  /* ms */
-	static bool pend, fired;             /* last waits for its let-go; its held job was done (or not wanted) */
+	static bool pend, fired, menu_night_vision_fired; /* last waits for release; its held job may have fired */
 	KEY_Code_t raw = KEYBOARD_Poll(), k, out = KEY_INVALID;
 
 #if MON_ENABLE
@@ -4038,6 +4051,7 @@ static KEY_Code_t key_event(void)
 			s_wait_release = false;
 		last = queued = KEY_INVALID;
 		pend = false;
+		menu_night_vision_fired = false;
 		return KEY_INVALID;
 	}
 	if (queued != KEY_INVALID) {             /* a press that came with another key's let-go */
@@ -4046,11 +4060,16 @@ static KEY_Code_t key_event(void)
 		return out;
 	}
 	if (k != last) {
-		if (pend && !fired)
-			out = last;                      /* let go soon enough: the tap */
+		if (pend && !fired) {
+			if (last == KEY_ACT_MENU && s_screen == SCREEN_MAIN && held >= KEY_LONG_MS && s_key_act[K_MENU] != KA_NONE)
+				out = KEY_LONG(last);         /* MENU HOLD still runs on release, unless the five-second mode fired */
+			else
+				out = last;                  /* let go soon enough: the tap */
+		}
 		last = k;
 		held = rep = 0;
 		pend = fired = false;
+		menu_night_vision_fired = false;
 		if (k != KEY_INVALID) {
 			if (key_holds(k))
 				pend = true;
@@ -4076,7 +4095,17 @@ static KEY_Code_t key_event(void)
 		fired = true;
 		return KEY_ACT_LOCK;                 /* * held: lock or unlock the keys */
 	}
-	if (pend && !fired && k != KEY_STAR && held >= KEY_LONG_MS) {
+	if (pend && !menu_night_vision_fired && k == KEY_ACT_MENU && s_screen == SCREEN_MAIN && held >= 5000u) {
+		fired = true;
+		menu_night_vision_fired = true;
+		return KEY_ACT_NIGHT_VISION;
+	}
+	if (pend && !fired && k == KEY_ACT_MENU && s_screen == SCREEN_MAIN && s_key_act[K_MENU] == KA_MONITOR
+	    && held >= KEY_LONG_MS) {
+		fired = true;
+		return KEY_LONG(k);
+	}
+	if (pend && !fired && k != KEY_STAR && !(k == KEY_ACT_MENU && s_screen == SCREEN_MAIN) && held >= KEY_LONG_MS) {
 		fired = true;
 		return KEY_LONG(k);
 	}
@@ -4307,28 +4336,37 @@ static bool splash(void)
 	uint8_t *const b = gScratch;         /* 8 rows a piece; only at power-on, when nothing has the scratch RAM yet
 	                                      * (a buffer of its own made the build with FM transmit too big for the RAM) */
 	enum { SPLASH_PIECE = 2048 };
-	bool blank = true;
+	bool picture = false;
 
-	EXTFLASH_Read(SPLASH_ADDR, b, SPLASH_PIECE);
-	for (unsigned i = 0; i < SPLASH_PIECE && blank; i++)
-		blank = b[i] == 0xFFu;
-	if (blank)
-		return false;
+	if (s_xf_ok) {
+		bool blank = true;
+		EXTFLASH_Read(SPLASH_ADDR, b, SPLASH_PIECE);
+		for (unsigned i = 0; i < SPLASH_PIECE && blank; i++)
+			blank = b[i] == 0xFFu;
+		picture = !blank;
+	}
 	/* drawn in the dark, then the backlight on, so it shows all at once (drawn in sight it built up row by row,
 	 * Sean, 2026-11-27) */
 	BACKLIGHT_Set(false);
 	/* a few rows at a time: the flash and the LCD share SPI1 (the LCD's pixels go out by DMA), so each read finishes
 	 * before its rows are drawn and each window ends before the next read (Sean, 2026-11-27: reading inside one
 	 * open window drew two white rows, then black, then the radio restarted) */
-	for (uint32_t a = 0; a < 128u * 128u * 2u; a += SPLASH_PIECE) {
-		if (a)
-			EXTFLASH_Read(SPLASH_ADDR + a, b, SPLASH_PIECE);
-		ST7735S_SetWindow(0, (uint8_t)(a / 256u), 128, (uint8_t)(SPLASH_PIECE / 256u));   /* 256 bytes a row */
-		for (unsigned i = 0; i < SPLASH_PIECE; i += 2u)
-			ST7735S_PushPixel((uint16_t)(b[i] | b[i + 1u] << 8));
-		ST7735S_End();
-		SYSTEM_WatchdogClear();
+	if (picture) {
+		for (uint32_t a = 0; a < 128u * 128u * 2u; a += SPLASH_PIECE) {
+			if (a)
+				EXTFLASH_Read(SPLASH_ADDR + a, b, SPLASH_PIECE);
+			ST7735S_SetWindow(0, (uint8_t)(a / 256u), 128, (uint8_t)(SPLASH_PIECE / 256u));   /* 256 bytes a row */
+			for (unsigned i = 0; i < SPLASH_PIECE; i += 2u)
+				ST7735S_PushPixel((uint16_t)(b[i] | b[i + 1u] << 8));
+			ST7735S_End();
+			SYSTEM_WatchdogClear();
+		}
+	} else {
+		ST7735S_FillRect(0, 0, LCD_WIDTH, LCD_HEIGHT, COLOR_BG);
 	}
+	ST7735S_FillRect(0, 98, LCD_WIDTH, 30, COLOR_BG);
+	UI_PrintCompact(UI_BRAND_TEXT, 12, 101, COLOR_TEXT, COLOR_BG);
+	UI_PrintCompact(UI_BRAND_TIMESTAMP, 32, 112, COLOR_TEXT, COLOR_BG);
 	BACKLIGHT_Set(true);
 	return true;
 }
@@ -4721,7 +4759,7 @@ void APP_Init(void)
 #endif
 	/* The radio's own power-on picture while the beeps' audio starts (Sean, 2026-11-27; ROADMAP 4.8). After
 	 * PROGRAM_Init, which starts the LCD again (its pin check) and so cleared a picture drawn before it. */
-	bool splash_on = s_xf_ok && !CRASH_Safe() && splash();
+	bool splash_on = !CRASH_Safe() && splash();
 	uint32_t splash_t0 = SYSTEM_Ms();    /* held from when it shows */
 #if APP_FM_ENABLE
 	if (!CRASH_Safe())
@@ -4764,6 +4802,12 @@ static void light_tick(void)
 {
 	uint8_t bl = gStock.raw[SET_BACKLIGHT];
 
+	if (gNightVisionOn) {
+		s_light_ms = 0;
+		s_light_on = true;
+		BACKLIGHT_Set(true);
+		return;
+	}
 	if (!bl || bl >= sizeof BACKLIGHT_S / sizeof BACKLIGHT_S[0] || !s_light_on)
 		return;
 	if ((s_light_ms += APP_TICK_MS) >= 1000u * BACKLIGHT_S[bl]) {
@@ -6122,6 +6166,16 @@ void APP_Tick(void)
 		flat_key();
 	if (k != KEY_INVALID || s_key_held != KEY_INVALID)   /* a press lights the screen and still does its job */
 		light_wake();
+	if (k == KEY_ACT_NIGHT_VISION) {
+		gNightVisionOn = !gNightVisionOn;
+		BACKLIGHT_NightVision(gNightVisionOn);
+		s_light_ms = 0;
+		s_light_on = true;
+		s_idle_ms = 0;
+		s_idle_sleep_ms = 0;
+		s_redraw = true;
+		k = KEY_INVALID;
+	}
 	/* Key lock (stock setting 0x1B, kept across power-off): * held 1 s locks and unlocks; while locked, only PTT
 	 * works. Auto lock (setting 0x10): locks after KEY_AUTOLOCK_MS on the main screen with no key (our timing). */
 	if (k == KEY_ACT_LOCK) {
@@ -6267,7 +6321,7 @@ void APP_Tick(void)
 		saving = s_save_due;             /* a change still to be written: stay awake until it is */
 #endif
 		/* every screen sleeps the same way (Sean, 2026-11-27); an app keeps running with its screen off */
-		sleep_tick(RF_SessionActive() || UPD_KeepsLight() || ptt || s_key_held != KEY_INVALID || RADIO_State() != RADIO_RX || SCAN_Active() || s_tscan
+		sleep_tick(gNightVisionOn || RF_SessionActive() || UPD_KeepsLight() || ptt || s_key_held != KEY_INVALID || RADIO_State() != RADIO_RX || SCAN_Active() || s_tscan
 		           || s_entry_len || s_eot || s_tail_ms || saving);
 	}
 	if (s_news_ms) {

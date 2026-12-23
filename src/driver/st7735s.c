@@ -13,6 +13,9 @@
 #include "driver/spi1.h"
 #include "driver/system.h"
 #include "app/monitor.h"
+#if !CORE_BUILD
+#include "app/night_vision.h"
+#endif
 
 #define COL_OFFSET 32 /* MADCTL 0xA8 puts the 128 visible columns at 32..159 */
 #define BUF_LEN    512u
@@ -206,6 +209,9 @@ void ST7735S_PushPixel(uint16_t color)
 	if (gPicOn)
 		PIC_Push(color);
 #endif
+#if !CORE_BUILD
+	color = NightVision_FilterColor(color);
+#endif
 	b[s_n++] = (uint8_t)(color >> 8);
 	b[s_n++] = (uint8_t)color;
 	if (s_n >= BUF_LEN)
@@ -227,6 +233,9 @@ void ST7735S_FillRect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t color
 	MON_Clear(x, y, w, h);
 	if (gPicOn)
 		PIC_Fill(x, y, w, h, color);
+#endif
+#if !CORE_BUILD
+	color = NightVision_FilterColor(color);
 #endif
 
 	ST7735S_SetWindow(x, y, w, h);
