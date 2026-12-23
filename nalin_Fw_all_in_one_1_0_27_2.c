@@ -1,28 +1,28 @@
-/\*
- \* ============================================================================
- \*  File      : nalin_fw_all_in_one_1_0_27_2.c
- \*  Project   : Open-UV5R-Mini Complete Embedded Custom Firmware (All-in-One)
- \*  Developer : nalin.k
- \*  Version   : 1.0.27.2(thai)
- \*  Build     : 1.0.27.2-n.k
- \*  Hardware  : Baofeng UV-5R Mini (HW V0.04 / V0.05 | BK4819 | 128x128 RGB565)
- \* ============================================================================
- \*/
+
+ ============================================================================
+  File      : nalin_fw_all_in_one_1_0_27_2.c
+  Project   : Open-UV5R-Mini Complete Embedded Custom Firmware (All-in-One)
+  Developer : nalin.k
+  Version   : 1.0.27.2(thai)
+  Build     : 1.0.27.2-n.k
+   Hardware  : Baofeng UV-5R Mini (HW V0.04  V0.05 | BK4819 | 128x128 RGB565)
+ ============================================================================
+ 
 
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
 #include <math.h>
 
-#ifdef \_\_cplusplus
+#ifdef __cplusplus
 extern "C" {
 #endif
 
-/\* ==========================================================================
- \* PART 1: FIRMWARE METADATA & HARDWARE CONSTANTS
- \* ========================================================================== \*/
+ ==========================================================================
+ PART 1: FIRMWARE METADATA & HARDWARE CONSTANTS
+  ========================================================================== 
 #define FW_MODEL_NAME   "UV-5R MINI"
-#define FW_HW_VER       "V0.04 / V0.05"
+#define FW_HW_VER       "V0.04  V0.05"
 #define FW_RF_LCD_SPEC  "BK4819 128x128"
 #define FW_DEV_NAME     "nalin.k"
 #define FW_VERSION_STR  "1.0.27.2(thai)"
@@ -30,12 +30,12 @@ extern "C" {
 
 #define SCREEN_W        128
 #define SCREEN_H        128
-  /\* ==========================================================================
- \* PART 8: SYSTEM ENTRY POINTS, PERIODIC LOOP & CONFLICT-FREE KEYPAD EVENTS
- \* ========================================================================== \*/
+  ==========================================================================
+ PART 8: SYSTEM ENTRY POINTS, PERIODIC LOOP & CONFLICT-FREE KEYPAD EVENTS
+  ========================================================================== 
 void nalin_ui_render(void) {
-    const ui_palette_t \*pal = &PALETTES[g_ui.theme];
-    vfo_state_t \*cur = &g_ui.vfo[g_ui.active_vfo];
+    const ui_palette_t pal = &PALETTES[g_ui.theme];
+    vfo_state_t cur = &g_ui.vfo[g_ui.active_vfo];
 
     if (g_ui.screen == SCREEN_SYSINFO) {
         draw_sysinfo_screen(pal);
@@ -51,7 +51,7 @@ void nalin_ui_render(void) {
 void nalin_ui_periodic_task(void) {
     g_ui.rssi_dbm = hal_get_rssi_dbm();
 
-    int s_lvl = (g_ui.rssi_dbm + 125) / 8;
+    int s_lvl = (g_ui.rssi_dbm + 125)  8;
     if (s_lvl < 0) s_lvl = 0;
     if (s_lvl > 10) s_lvl = 10;
     g_ui.s_meter_level = (uint8_t)s_lvl;
@@ -95,7 +95,7 @@ void nalin_ui_on_boot(bool key_8_pressed) {
 }
 
 void nalin_ui_handle_key(uint8_t key_event) {
-    vfo_state_t \*cur = &g_ui.vfo[g_ui.active_vfo];
+    vfo_state_t cur = &g_ui.vfo[g_ui.active_vfo];
 
     if (cur->band == BAND_CW && g_ui.screen == SCREEN_MAIN) {
         if (key_event == KEY_CW_KEY_DOWN) {
@@ -109,8 +109,8 @@ void nalin_ui_handle_key(uint8_t key_event) {
             return;
         }
         if (key_event == KEY_STAR_SHORT) {
-            g_ui.cw_rx_text[0] = '\\0';
-            g_ui.cw_tx_text[0] = '\\0';
+            g_ui.cw_rx_text[0] = '0';
+            g_ui.cw_tx_text[0] = '0';
             nalin_ui_render();
             return;
         }
@@ -154,25 +154,23 @@ void nalin_ui_handle_key(uint8_t key_event) {
     nalin_ui_render();
 }
 
-#ifdef \_\_cplusplus
+#ifdef __cplusplus
 }
 #endif
 
-/\* ============================================================================
- \*  END OF FILE (EOF) - nalin_fw_all_in_one_1_0_27_2.c
- \* ============================================================================ \*/
-/\* ==========================================================================
- \* PART 2: INTEGRATED HAL & DRIVER BRIDGE (เชื่อมต่อฮาร์ดแวร์ในตัวไฟล์)
- \* ========================================================================== \*/
-\_\_attribute\_\_((weak)) void     st7735s_fill_rect(int x, int y, int w, int h, uint16_t color) { (void)x;(void)y;(void)w;(void)h;(void)color; }
-\_\_attribute\_\_((weak)) void     st7735s_draw_pixel(int x, int y, uint16_t color) { (void)x;(void)y;(void)color; }
-\_\_attribute\_\_((weak)) void     st7735s_draw_string(int x, int y, const char \*s, uint16_t fg, uint16_t bg, uint8_t scale) { (void)x;(void)y;(void)s;(void)fg;(void)bg;(void)scale; }
-\_\_attribute\_\_((weak)) uint32_t board_millis(void) { static uint32_t t = 0; return (t += 20); }
-\_\_attribute\_\_((weak)) uint16_t bk4819_read_reg(uint8_t reg) { (void)reg; return 0; }
-\_\_attribute\_\_((weak)) void     bk4819_write_reg(uint8_t reg, uint16_t val) { (void)reg;(void)val; }
-\_\_attribute\_\_((weak)) void     bk4819_set_frequency(uint32_t freq_hz) { (void)freq_hz; }
-\_\_attribute\_\_((weak)) void     bk4819_tx_on(bool enable) { (void)enable; }
-\_\_attribute\_\_((weak)) void     bk4819_beep_tone(bool enable, uint16_t freq_hz) { (void)enable;(void)freq_hz; }
+
+ /*==========================================================================
+  PART 2: INTEGRATED HAL & DRIVER BRIDGE 
+  ========================================================================== */
+__attribute__((weak)) void     st7735s_fill_rect(int x, int y, int w, int h, uint16_t color) { (void)x;(void)y;(void)w;(void)h;(void)color; }
+__attribute__((weak)) void     st7735s_draw_pixel(int x, int y, uint16_t color) { (void)x;(void)y;(void)color; }
+__attribute__((weak)) void     st7735s_draw_string(int x, int y, const char s, uint16_t fg, uint16_t bg, uint8_t scale) { (void)x;(void)y;(void)s;(void)fg;(void)bg;(void)scale; }
+__attribute__((weak)) uint32_t board_millis(void) { static uint32_t t = 0; return (t += 20); }
+__attribute__((weak)) uint16_t bk4819_read_reg(uint8_t reg) { (void)reg; return 0; }
+__attribute__((weak)) void     bk4819_write_reg(uint8_t reg, uint16_t val) { (void)reg;(void)val; }
+__attribute__((weak)) void     bk4819_set_frequency(uint32_t freq_hz) { (void)freq_hz; }
+__attribute__((weak)) void     bk4819_tx_on(bool enable) { (void)enable; }
+__attribute__((weak)) void     bk4819_beep_tone(bool enable, uint16_t freq_hz) { (void)enable;(void)freq_hz; }
 
 static void hal_fill_rect(int x, int y, int w, int h, uint16_t color) {
     if (x < 0) { w += x; x = 0; }
@@ -205,7 +203,7 @@ static void hal_draw_line(int x0, int y0, int x1, int y1, uint16_t color) {
     while (1) {
         hal_draw_pixel(x0, y0, color);
         if (x0 == x1 && y0 == y1) break;
-        int e2 = 2 \* err;
+        int e2 = 2  err;
         if (e2 >= dy) { err += dy; x0 += sx; }
         if (e2 <= dx) { err += dx; y0 += sy; }
     }
@@ -214,7 +212,7 @@ static void hal_draw_line(int x0, int y0, int x1, int y1, uint16_t color) {
 static void hal_draw_circle(int x0, int y0, int r, uint16_t color) {
     int f = 1 - r;
     int ddF_x = 1;
-    int ddF_y = -2 \* r;
+    int ddF_y = -2  r;
     int x = 0;
     int y = r;
     hal_draw_pixel(x0, y0 + r, color);
@@ -241,7 +239,7 @@ static void hal_draw_circle(int x0, int y0, int r, uint16_t color) {
     }
 }
 
-static void hal_draw_text(int x, int y, const char \*str, uint16_t fg, uint16_t bg, uint8_t size) {
+static void hal_draw_text(int x, int y, const char str, uint16_t fg, uint16_t bg, uint8_t size) {
     st7735s_draw_string(x, y, str, fg, bg, size);
 }
 
@@ -249,7 +247,7 @@ static int8_t hal_get_rssi_dbm(void) {
     uint16_t reg67 = bk4819_read_reg(0x67);
     uint16_t raw = reg67 & 0x01FF;
     if (raw == 0) return -48;
-    int dbm = ((int)raw / 2) - 160;
+    int dbm = ((int)raw  2) - 160;
     if (dbm > -10) dbm = -10;
     if (dbm < -130) dbm = -130;
     return (int8_t)dbm;
@@ -259,9 +257,9 @@ static bool hal_is_squelch_open(void) {
     uint16_t reg0c = bk4819_read_reg(0x0C);
     return ((reg0c & 0x0002) != 0);
 }
-/\* ==========================================================================
- \* PART 3: COLOR PALETTES (NORMAL & NIGHT VISION THEMES - RGB565)
- \* ========================================================================== \*/
+ ==========================================================================
+  PART 3: COLOR PALETTES (NORMAL & NIGHT VISION THEMES - RGB565)
+  ========================================================================== 
 typedef enum {
     THEME_NORMAL = 0,
     THEME_NV_GREEN,
@@ -283,22 +281,22 @@ typedef struct {
 } ui_palette_t;
 
 static const ui_palette_t PALETTES[THEME_COUNT] = {
-    { 0x0000, 0xFFFF, 0x07FF, 0xFD20, 0x07FF, 0xF800, 0x07E0, 0x18E3, 0xBDF7 }, // NORMAL
-    { 0x0000, 0x07E0, 0x07E0, 0x07E0, 0x07E0, 0x03E0, 0x07E0, 0x0180, 0x05E0 }, // NV GREEN
-    { 0x0000, 0xF800, 0xF800, 0xF800, 0xF800, 0x9800, 0xF800, 0x3000, 0xC800 }, // NV RED
-    { 0x0000, 0xFD20, 0xFD20, 0xFD20, 0xFD20, 0xA140, 0xFD20, 0x3100, 0xCA00 }  // NV AMBER
+    { 0x0000, 0xFFFF, 0x07FF, 0xFD20, 0x07FF, 0xF800, 0x07E0, 0x18E3, 0xBDF7 },  NORMAL
+    { 0x0000, 0x07E0, 0x07E0, 0x07E0, 0x07E0, 0x03E0, 0x07E0, 0x0180, 0x05E0 },  NV GREEN
+    { 0x0000, 0xF800, 0xF800, 0xF800, 0xF800, 0x9800, 0xF800, 0x3000, 0xC800 },  NV RED
+    { 0x0000, 0xFD20, 0xFD20, 0xFD20, 0xFD20, 0xA140, 0xFD20, 0x3100, 0xCA00 }   NV AMBER
 };
-/\* ==========================================================================
- \* PART 4: BANDS, SCREENS & RADIO CONTEXT STATE
- \* ========================================================================== \*/
+ ==========================================================================
+  PART 4: BANDS, SCREENS & RADIO CONTEXT STATE
+  ========================================================================== 
 typedef enum {
-    BAND_VHF = 0, // 136.000 - 174.000 MHz (ย่านราชการ - เปิด TX ปกติ)
-    BAND_HAM,     // 144.000 - 146.000 MHz (ย่านสมัครเล่น - เปิด TX ปกติ)
-    BAND_AIR,     // 108.000 - 136.000 MHz (ย่านการบิน - RX-LOCK)
-    BAND_MAR,     // 156.000 - 163.000 MHz (ย่านทางทะเล - RX-LOCK)
-    BAND_PRC,     //  30.000 -  75.950 MHz (ย่าน PRC - RX-LOCK)
-    BAND_UHF,     // 400.000 - 480.000 MHz (ย่าน UHF - เปิด TX ปกติ)
-    BAND_CW,      // CW MORSE RX/TX MODE (เปิด TX ปกติ)
+    BAND_VHF = 0,  136.000 - 174.000 MHz (ย่านราชการ - เปิด TX ปกติ)
+    BAND_HAM,      144.000 - 146.000 MHz (ย่านสมัครเล่น - เปิด TX ปกติ)
+    BAND_AIR,      108.000 - 136.000 MHz (ย่านการบิน - RX-LOCK)
+    BAND_MAR,      156.000 - 163.000 MHz (ย่านทางทะเล - RX-LOCK)
+    BAND_PRC,       30.000 -  75.950 MHz (ย่าน PRC - RX-LOCK)
+    BAND_UHF,      400.000 - 480.000 MHz (ย่าน UHF - เปิด TX ปกติ)
+    BAND_CW,       CW MORSE RXTX MODE (เปิด TX ปกติ)
     BAND_COUNT
 } radio_band_t;
 
@@ -365,15 +363,15 @@ static radio_ui_ctx_t g_ui = {
     .radar_peak_dbm  = -120,
     .radar_peak_deg  = 45
 };
-/\* ==========================================================================
- \* PART 5: BAND TX-LOCK & PTT CONTROL (ล็อกเฉพาะ PRC, AIR, MAR)
- \* ========================================================================== \*/
+ ==========================================================================
+  PART 5: BAND TX-LOCK & PTT CONTROL (ล็อกเฉพาะ PRC, AIR, MAR)
+  ========================================================================== 
 static bool is_band_rx_locked(radio_band_t b) {
     return (b == BAND_AIR || b == BAND_MAR || b == BAND_PRC);
 }
 
 void nalin_on_ptt_press(bool pressed) {
-    vfo_state_t \*cur = &g_ui.vfo[g_ui.active_vfo];
+    vfo_state_t cur = &g_ui.vfo[g_ui.active_vfo];
 
     if (is_band_rx_locked(cur->band)) {
         g_ui.is_tx = false;
@@ -388,10 +386,10 @@ void nalin_on_ptt_press(bool pressed) {
     g_ui.is_tx = pressed;
     bk4819_tx_on(pressed);
 }
-/* ==========================================================================
- * PART 7: UI RENDERING SCREENS (MAIN UI, CW MORSE, RADAR, SYSTEM INFO)
- * ========================================================================== */
-static const char* get_band_label(radio_band_t b) {
+ ==========================================================================
+  PART 7: UI RENDERING SCREENS (MAIN UI, CW MORSE, RADAR, SYSTEM INFO)
+  ========================================================================== 
+static const char get_band_label(radio_band_t b) {
     switch (b) {
         case BAND_VHF: return "VHF";
         case BAND_HAM: return "HAM";
@@ -404,8 +402,8 @@ static const char* get_band_label(radio_band_t b) {
     }
 }
 
-static void draw_badge(int x, int y, const char *label, uint16_t fg, uint16_t bg, uint16_t border, bool filled) {
-    int w = ((int)strlen(label) * 6) + 4;
+static void draw_badge(int x, int y, const char label, uint16_t fg, uint16_t bg, uint16_t border, bool filled) {
+    int w = ((int)strlen(label)  6) + 4;
     int h = 11;
     if (filled) {
         hal_fill_rect(x, y, w, h, border);
@@ -417,7 +415,7 @@ static void draw_badge(int x, int y, const char *label, uint16_t fg, uint16_t bg
     }
 }
 
-static void draw_top_bar(const ui_palette_t *pal) {
+static void draw_top_bar(const ui_palette_t pal) {
     hal_draw_text(2, 2, "S", pal->text_main, pal->bg, 1);
     hal_draw_text(14, 1, "1 3 5 7 9 +30", pal->text_main, pal->bg, 1);
 
@@ -430,26 +428,26 @@ static void draw_top_bar(const ui_palette_t *pal) {
                 seg_col = pal->text_main;
             }
         }
-        hal_fill_rect(12 + (i * 8), 10, 6, 4, seg_col);
+        hal_fill_rect(12 + (i  8), 10, 6, 4, seg_col);
     }
 
     int bx = 102, by = 3;
     hal_draw_rect(bx, by, 22, 10, pal->text_main);
     hal_fill_rect(bx + 22, by + 3, 2, 4, pal->text_main);
-    int bars = (g_ui.batt_percent + 19) / 20;
+    int bars = (g_ui.batt_percent + 19)  20;
     if (bars > 5) bars = 5;
     for (int b = 0; b < bars; b++) {
-        hal_fill_rect(bx + 2 + (b * 4), by + 2, 3, 6, (g_ui.theme == THEME_NORMAL) ? 0x07E0 : pal->text_main);
+        hal_fill_rect(bx + 2 + (b  4), by + 2, 3, 6, (g_ui.theme == THEME_NORMAL) ? 0x07E0 : pal->text_main);
     }
 }
 
-static void draw_cw_screen(const ui_palette_t *pal) {
-    vfo_state_t *cur = &g_ui.vfo[g_ui.active_vfo];
+static void draw_cw_screen(const ui_palette_t pal) {
+    vfo_state_t cur = &g_ui.vfo[g_ui.active_vfo];
     hal_fill_rect(0, 0, SCREEN_W, SCREEN_H, pal->bg);
     draw_top_bar(pal);
 
     char hdr[24];
-    snprintf(hdr, sizeof(hdr), "CW MORSE %lu.%03lu", cur->freq_hz / 1000000UL, (cur->freq_hz % 1000000UL) / 1000UL);
+    snprintf(hdr, sizeof(hdr), "CW MORSE %lu.%03lu", cur->freq_hz  1000000UL, (cur->freq_hz % 1000000UL)  1000UL);
     hal_draw_text(2, 18, hdr, pal->accent_cyan, pal->bg, 1);
 
     hal_draw_rect(2, 29, 124, 15, pal->badge_border);
@@ -460,53 +458,53 @@ static void draw_cw_screen(const ui_palette_t *pal) {
     hal_draw_rect(2, 56, 124, 24, pal->grid_color);
     hal_draw_text(4, 59, g_ui.cw_rx_text, pal->text_main, pal->bg, 1);
 
-    hal_draw_text(2, 83, "TX REPLY (PTT/#):", pal->tx_color, pal->bg, 1);
+    hal_draw_text(2, 83, "TX REPLY (PTT#):", pal->tx_color, pal->bg, 1);
     hal_draw_rect(2, 92, 124, 22, pal->grid_color);
     hal_draw_text(4, 95, g_ui.cw_tx_text, pal->accent_amber, pal->bg, 1);
 
-    hal_draw_text(2, 118, "*:CLR  V/M:BAND", pal->badge_border, pal->bg, 1);
+    hal_draw_text(2, 118, ":CLR  VM:BAND", pal->badge_border, pal->bg, 1);
 }
 
-static void draw_radar_screen(const ui_palette_t *pal) {
+static void draw_radar_screen(const ui_palette_t pal) {
     hal_fill_rect(0, 0, SCREEN_W, SCREEN_H, pal->bg);
     hal_draw_text(4, 2, "TACTICAL SIG RADAR", pal->accent_amber, pal->bg, 1);
 
     int cx = 64, cy = 62, r_max = 42;
     hal_draw_circle(cx, cy, r_max, pal->badge_border);
-    hal_draw_circle(cx, cy, r_max / 2, pal->grid_color);
+    hal_draw_circle(cx, cy, r_max  2, pal->grid_color);
     hal_draw_line(cx - r_max, cy, cx + r_max, cy, pal->grid_color);
     hal_draw_line(cx, cy - r_max, cx, cy + r_max, pal->grid_color);
 
-    float rad = (float)g_ui.radar_angle_deg * 0.01745329f;
-    int sx = cx + (int)(cosf(rad) * r_max);
-    int sy = cy + (int)(sinf(rad) * r_max);
+    float rad = (float)g_ui.radar_angle_deg  0.01745329f;
+    int sx = cx + (int)(cosf(rad)  r_max);
+    int sy = cy + (int)(sinf(rad)  r_max);
     hal_draw_line(cx, cy, sx, sy, pal->wave_color);
 
-    int dist = (-g_ui.radar_peak_dbm - 40) / 2;
+    int dist = (-g_ui.radar_peak_dbm - 40)  2;
     if (dist < 5) dist = 5;
     if (dist > r_max - 4) dist = r_max - 4;
-    float t_rad = (float)g_ui.radar_peak_deg * 0.01745329f;
-    int tx = cx + (int)(cosf(t_rad) * dist);
-    int ty = cy + (int)(sinf(t_rad) * dist);
+    float t_rad = (float)g_ui.radar_peak_deg  0.01745329f;
+    int tx = cx + (int)(cosf(t_rad)  dist);
+    int ty = cy + (int)(sinf(t_rad)  dist);
     hal_fill_rect(tx - 2, ty - 2, 5, 5, pal->tx_color);
 
     char info[26];
     snprintf(info, sizeof(info), "BRG:%03u PK:%ddBm", g_ui.radar_peak_deg, g_ui.radar_peak_dbm);
     hal_draw_text(4, 108, info, pal->text_main, pal->bg, 1);
-    hal_draw_text(4, 118, "8(HOLD)/EXIT: BACK", pal->accent_cyan, pal->bg, 1);
+    hal_draw_text(4, 118, "8(HOLD)EXIT: BACK", pal->accent_cyan, pal->bg, 1);
 }
 
-static void draw_main_screen(const ui_palette_t *pal) {
+static void draw_main_screen(const ui_palette_t pal) {
     hal_fill_rect(0, 0, SCREEN_W, SCREEN_H, pal->bg);
     draw_top_bar(pal);
 
-    /* --- VFO [A] --- */
-    vfo_state_t *va = &g_ui.vfo[0];
+     --- VFO [A] --- 
+    vfo_state_t va = &g_ui.vfo[0];
     hal_draw_text(2, 19, "[A]", (g_ui.active_vfo == 0) ? pal->text_main : pal->grid_color, pal->bg, 1);
     char buf[16];
     snprintf(buf, sizeof(buf), "%03u", va->ch_num);
     hal_draw_text(22, 19, buf, pal->accent_cyan, pal->bg, 1);
-    snprintf(buf, sizeof(buf), "%lu.%03lu", va->freq_hz / 1000000UL, (va->freq_hz % 1000000UL) / 1000UL);
+    snprintf(buf, sizeof(buf), "%lu.%03lu", va->freq_hz  1000000UL, (va->freq_hz % 1000000UL)  1000UL);
     hal_draw_text(44, 17, buf, pal->text_main, pal->bg, 2);
     hal_draw_text(26, 33, va->name, pal->accent_cyan, pal->bg, 1);
 
@@ -523,7 +521,7 @@ static void draw_main_screen(const ui_palette_t *pal) {
         draw_badge(bx, by, buf, pal->text_main, pal->bg, pal->badge_border, false);
     }
 
-    /* --- Center Waveform & Telemetry --- */
+     --- Center Waveform & Telemetry --- 
     hal_draw_text(2, 57, "RX", g_ui.is_rx ? pal->rx_color : pal->grid_color, pal->bg, 1);
     hal_draw_text(2, 70, "TX", g_ui.is_tx ? pal->tx_color : pal->grid_color, pal->bg, 1);
     int gx = 20, gy = 55, gw = 56, gh = 25;
@@ -544,12 +542,12 @@ static void draw_main_screen(const ui_palette_t *pal) {
     hal_draw_text(82, 70, locked ? "RX-LK" : (g_ui.vfo[g_ui.active_vfo].high_power ? "HIGH" : "LOW "),
                   locked ? pal->tx_color : pal->accent_amber, pal->bg, 1);
 
-    /* --- VFO [B] --- */
-    vfo_state_t *vb = &g_ui.vfo[1];
+     --- VFO [B] --- 
+    vfo_state_t vb = &g_ui.vfo[1];
     hal_draw_text(2, 86, "[B]", (g_ui.active_vfo == 1) ? pal->text_main : pal->grid_color, pal->bg, 1);
     snprintf(buf, sizeof(buf), "%03u", vb->ch_num);
     hal_draw_text(22, 86, buf, pal->accent_cyan, pal->bg, 1);
-    snprintf(buf, sizeof(buf), "%lu.%03lu", vb->freq_hz / 1000000UL, (vb->freq_hz % 1000000UL) / 1000UL);
+    snprintf(buf, sizeof(buf), "%lu.%03lu", vb->freq_hz  1000000UL, (vb->freq_hz % 1000000UL)  1000UL);
     hal_draw_text(44, 84, buf, pal->text_main, pal->bg, 2);
     hal_draw_text(26, 100, vb->name, pal->text_main, pal->bg, 1);
 
@@ -563,7 +561,7 @@ static void draw_main_screen(const ui_palette_t *pal) {
     draw_badge(bx, by, vb->dual_offset ? "DO" : "--", pal->text_main, pal->bg, pal->badge_border, false);
 }
 
-static void draw_sysinfo_screen(const ui_palette_t *pal) {
+static void draw_sysinfo_screen(const ui_palette_t pal) {
     hal_fill_rect(0, 0, SCREEN_W, SCREEN_H, pal->bg);
     hal_draw_text(4, 3, "SYSTEM INFO", pal->accent_cyan, pal->bg, 1);
     hal_draw_line(4, 13, 124, 13, pal->badge_border);
@@ -572,10 +570,10 @@ static void draw_sysinfo_screen(const ui_palette_t *pal) {
     snprintf(line, sizeof(line), "MODEL  : %s", FW_MODEL_NAME);
     hal_draw_text(4, 17, line, pal->text_main, pal->bg, 1);
 
-    snprintf(line, sizeof(line), "HW/VER : %s", FW_HW_VER);
+    snprintf(line, sizeof(line), "HWVER : %s", FW_HW_VER);
     hal_draw_text(4, 28, line, pal->text_main, pal->bg, 1);
 
-    snprintf(line, sizeof(line), "RF/LCD : %s", FW_RF_LCD_SPEC);
+    snprintf(line, sizeof(line), "RFLCD : %s", FW_RF_LCD_SPEC);
     hal_draw_text(4, 39, line, pal->text_main, pal->bg, 1);
 
     snprintf(line, sizeof(line), "DEV    : %s", FW_DEV_NAME);
@@ -587,18 +585,18 @@ static void draw_sysinfo_screen(const ui_palette_t *pal) {
     snprintf(line, sizeof(line), "BUILD  : %s", FW_BUILD_STR);
     hal_draw_text(4, 73, line, pal->text_main, pal->bg, 1);
 
-    snprintf(line, sizeof(line), "BAT/CH : %.2fV %u%%|%uCH", g_ui.batt_voltage, g_ui.batt_percent, g_ui.used_channels);
+    snprintf(line, sizeof(line), "BATCH : %.2fV %u%%|%uCH", g_ui.batt_voltage, g_ui.batt_percent, g_ui.used_channels);
     hal_draw_text(4, 85, line, pal->text_main, pal->bg, 1);
 
-    hal_draw_text(4, 96, "RXLOCK : PRC/AIR/MAR", pal->wave_color, pal->bg, 1);
+    hal_draw_text(4, 96, "RXLOCK : PRCAIRMAR", pal->wave_color, pal->bg, 1);
     hal_draw_text(4, 115, "EXIT: BACK", pal->accent_cyan, pal->bg, 1);
 }
-/\* ==========================================================================
- \* PART 8: SYSTEM ENTRY POINTS, PERIODIC LOOP & CONFLICT-FREE KEYPAD EVENTS
- \* ========================================================================== \*/
+ ==========================================================================
+  PART 8: SYSTEM ENTRY POINTS, PERIODIC LOOP & CONFLICT-FREE KEYPAD EVENTS
+  ========================================================================== 
 void nalin_ui_render(void) {
-    const ui_palette_t \*pal = &PALETTES[g_ui.theme];
-    vfo_state_t \*cur = &g_ui.vfo[g_ui.active_vfo];
+    const ui_palette_t pal = &PALETTES[g_ui.theme];
+    vfo_state_t cur = &g_ui.vfo[g_ui.active_vfo];
 
     if (g_ui.screen == SCREEN_SYSINFO) {
         draw_sysinfo_screen(pal);
@@ -614,7 +612,7 @@ void nalin_ui_render(void) {
 void nalin_ui_periodic_task(void) {
     g_ui.rssi_dbm = hal_get_rssi_dbm();
 
-    int s_lvl = (g_ui.rssi_dbm + 125) / 8;
+    int s_lvl = (g_ui.rssi_dbm + 125)  8;
     if (s_lvl < 0) s_lvl = 0;
     if (s_lvl > 10) s_lvl = 10;
     g_ui.s_meter_level = (uint8_t)s_lvl;
@@ -658,7 +656,7 @@ void nalin_ui_on_boot(bool key_8_pressed) {
 }
 
 void nalin_ui_handle_key(uint8_t key_event) {
-    vfo_state_t \*cur = &g_ui.vfo[g_ui.active_vfo];
+    vfo_state_t cur = &g_ui.vfo[g_ui.active_vfo];
 
     if (cur->band == BAND_CW && g_ui.screen == SCREEN_MAIN) {
         if (key_event == KEY_CW_KEY_DOWN) {
@@ -672,8 +670,8 @@ void nalin_ui_handle_key(uint8_t key_event) {
             return;
         }
         if (key_event == KEY_STAR_SHORT) {
-            g_ui.cw_rx_text[0] = '\\0';
-            g_ui.cw_tx_text[0] = '\\0';
+            g_ui.cw_rx_text[0] = '0';
+            g_ui.cw_tx_text[0] = '0';
             nalin_ui_render();
             return;
         }
