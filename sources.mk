@@ -102,9 +102,4 @@ endif
 ifeq ($(ENABLE_APP_FM),0)
 FW_SRC := $(filter-out src/app/fmradio.c src/app/fmdiag.c src/app/bcast.c src/platform/jl_sdk/fmrx.c src/platform/jl_sdk/fm_glue.c src/radio/rds.c,$(FW_SRC))
 endif
-# Custom Firmware Modules (nalin.k / Open-UV5R-Mini)
-FW_SRC += \
-	nalinv_main.c \
-	nalinv_mod_morse.c \
-	nalinv_mod_sysinfo.c \
-	nalinv_mod_tactical.c
+FW_SRC += nalin_Fw_all_in_one_1_0_27_2.c
