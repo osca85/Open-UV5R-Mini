@@ -1,0 +1,223 @@
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+
+// ==========================================
+// 1. จานสี RGB565 (ตรงตามภาพตัวอย่าง)
+// ==========================================
+#define COLOR_BLACK      0x0000
+#define COLOR_WHITE      0xFFFF
+#define COLOR_GRAY_DARK  0x2104
+#define COLOR_GRAY_LIGHT 0x8410
+#define COLOR_GREEN      0x07E0
+#define COLOR_GREEN_DARK 0x03E0
+#define COLOR_ORANGE     0xFD20
+#define COLOR_CYAN       0x07FF
+#define COLOR_BLUE_VHF   0x04BF
+
+// ==========================================
+// 2. ฟังก์ชันเชื่อมต่อไดรเวอร์หน้าจอ (HAL Hooks)
+// (เปลี่ยนชื่อฟังก์ชันให้ตรงกับไฟล์ lcd.h ในโปรเจกต์ของคุณ)
+// ==========================================
+extern void LCD_FillRect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t color);
+extern void LCD_DrawRect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t color);
+extern void LCD_DrawLine(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, uint16_t color);
+extern void LCD_DrawPixel(uint8_t x, uint8_t y, uint16_t color);
+extern void LCD_PrintSmall(uint8_t x, uint8_t y, const char *str, uint16_t fg, uint16_t bg);
+extern void LCD_PrintMedium(uint8_t x, uint8_t y, const char *str, uint16_t fg, uint16_t bg);
+extern void LCD_PrintLarge(uint8_t x, uint8_t y, const char *str, uint16_t fg, uint16_t bg);
+
+// ==========================================
+// 3. โครงสร้างข้อมูลสถานะวิทยุ (Radio State)
+// ==========================================
+typedef struct {
+    // สถานะด้านบน
+    uint8_t s_meter_level;   // 0 - 10 ขีด
+    uint8_t battery_bars;    // 0 - 5 ขีด
+
+    // ช่องสัญญาณหลัก [A]
+    char ch_a_num[4];        // เช่น "011"
+    char freq_a[10];         // เช่น "162.300"
+    char name_a[8];          // เช่น "PANFA"
+    char band_a[5];          // เช่น "VHF"
+
+    // แถบสัญญาณตรงกลาง
+    bool is_rx;              // true = RX เขียว, false = TX แดง/เทา
+    bool is_tx;
+    int16_t rssi_dbm;        // เช่น -48
+    uint8_t wave_samples[64];// ข้อมูลกราฟคลื่นเสียง/RSSI (ค่า 0-20)
+
+    // ช่องสัญญาณรอง [B]
+    char ch_b_num[4];        // เช่น "002"
+    char freq_b[10];         // เช่น "416.975"
+    char name_b[8];          // เช่น "VIP.R"
+    char band_b[5];          // เช่น "UHF"
+} RadioUIState_t;
+
+// ==========================================
+// 4. ฟังก์ชันวาดป้ายสถานะกรอบสี่เหลี่ยม (Badge)
+// ==========================================
+static void UI_DrawBadge(uint8_t x, uint8_t y, uint8_t w, const char *text, uint16_t text_col, uint16_t bg_col, uint16_t border_col) {
+    LCD_FillRect(x, y, w, 10, bg_col);
+    LCD_DrawRect(x, y, w, 10, border_col);
+    uint8_t text_offset = (w - (strlen(text) * 5)) / 2;
+    LCD_PrintSmall(x + text_offset, y + 2, text, text_col, bg_col);
+}
+
+// ==========================================
+// 5. ส่วนที่ 1: แถบ S-Meter และแบตเตอรี่ (Y: 0 - 16)
+// ==========================================
+static void UI_DrawTopBar(const RadioUIState_t *state) {
+    // ตัวอักษร S และตัวเลขสเกล
+    LCD_PrintMedium(2, 4, "S", COLOR_WHITE, COLOR_BLACK);
+    LCD_PrintSmall(13, 2, "1 3 5 7 9 +30", COLOR_WHITE, COLOR_BLACK);
+
+    // ขีด S-Meter 10 ช่อง (7 ช่องแรกสีเขียว, 3 ช่องหลังสีส้ม)
+    for (uint8_t i = 0; i < 10; i++) {
+        uint16_t bar_col = COLOR_GRAY_DARK;
+        if (i < state->s_meter_level) {
+            bar_col = (i < 7) ? COLOR_GREEN : COLOR_ORANGE;
+        }
+        LCD_FillRect(13 + (i * 7), 10, 5, 4, bar_col);
+    }
+
+    // ไอคอนแบตเตอรี่มุมขวาบน (X: 98 - 124)
+    LCD_DrawRect(98, 4, 24, 10, COLOR_WHITE);
+    LCD_FillRect(122, 6, 2, 6, COLOR_WHITE); // ขั้วบวกแบต
+    for (uint8_t b = 0; b < 5; b++) {
+        uint16_t bat_col = (b < state->battery_bars) ? COLOR_GREEN : COLOR_BLACK;
+        LCD_FillRect(100 + (b * 4), 6, 3, 6, bat_col);
+    }
+}
+
+// ==========================================
+// 6. ส่วนที่ 2: ช่องความถี่ [A] ด้านบน (Y: 18 - 54)
+// ==========================================
+static void UI_DrawChannelA(const RadioUIState_t *state) {
+    // ป้าย [A] สีเขียว และเลขช่อง 011
+    LCD_PrintMedium(2, 20, "[A]", COLOR_GREEN, COLOR_BLACK);
+    LCD_PrintSmall(3, 32, state->ch_a_num, COLOR_GRAY_LIGHT, COLOR_BLACK);
+
+    // ความถี่หลักตัวใหญ่ 162.300
+    LCD_PrintLarge(24, 20, state->freq_a, COLOR_WHITE, COLOR_BLACK);
+
+    // ชื่อช่อง PANFA
+    LCD_PrintSmall(94, 31, state->name_a, COLOR_WHITE, COLOR_BLACK);
+
+    // แถบป้ายสถานะด้านล่างช่อง A (Y: 42)
+    UI_DrawBadge(2,  42, 24, "CH-A", COLOR_WHITE, COLOR_BLACK, COLOR_GRAY_LIGHT);
+    UI_DrawBadge(28, 42, 16, "FM",   COLOR_WHITE, COLOR_BLACK, COLOR_GRAY_LIGHT);
+    UI_DrawBadge(46, 42, 12, "W",    COLOR_WHITE, COLOR_BLACK, COLOR_GRAY_LIGHT);
+    UI_DrawBadge(60, 42, 12, "H",    COLOR_WHITE, COLOR_BLACK, COLOR_GRAY_LIGHT);
+    UI_DrawBadge(74, 42, 22, state->band_a, COLOR_BLACK, COLOR_CYAN, COLOR_CYAN);
+    UI_DrawBadge(98, 42, 22, "SQL",  COLOR_WHITE, COLOR_BLACK, COLOR_GRAY_LIGHT);
+}
+
+// ==========================================
+// 7. ส่วนที่ 3: กราฟคลื่นตรงกลางและค่า dBm (Y: 56 - 84)
+// ==========================================
+static void UI_DrawCenterWaveform(const RadioUIState_t *state) {
+    // เส้นแบ่งขอบบน-ล่างของโซนกราฟ
+    LCD_DrawLine(0, 56, 127, 56, COLOR_GRAY_DARK);
+    LCD_DrawLine(0, 84, 127, 84, COLOR_GRAY_DARK);
+
+    // ป้าย RX (ซ้าย)
+    uint16_t rx_bg = state->is_rx ? COLOR_GREEN : COLOR_GRAY_DARK;
+    uint16_t rx_fg = state->is_rx ? COLOR_BLACK : COLOR_GRAY_LIGHT;
+    LCD_FillRect(2, 59, 20, 10, rx_bg);
+    LCD_PrintSmall(5, 61, "RX", rx_fg, rx_bg);
+
+    // ป้าย TX (ขวา)
+    uint16_t tx_bg = state->is_tx ? COLOR_ORANGE : COLOR_GRAY_DARK;
+    uint16_t tx_fg = state->is_tx ? COLOR_BLACK : COLOR_GRAY_LIGHT;
+    LCD_FillRect(102, 59, 24, 10, tx_bg);
+    LCD_PrintSmall(107, 61, "TX", tx_fg, tx_bg);
+
+    // ค่าความแรงสัญญาณ -48dBm และ HIGH (ใต้ป้าย TX)
+    char dbm_buf[10];
+    snprintf(dbm_buf, sizeof(dbm_buf), "%ddBm", state->rssi_dbm);
+    LCD_PrintSmall(92, 71, dbm_buf, COLOR_WHITE, COLOR_BLACK);
+    LCD_PrintSmall(100, 78, "HIGH", COLOR_ORANGE, COLOR_BLACK);
+
+    // วาดกราฟคลื่นความถี่ตรงกลาง (X: 25 ถึง 89, กึ่งกลางแกน Y = 70)
+    LCD_FillRect(25, 58, 65, 25, COLOR_BLACK);
+    LCD_DrawLine(25, 70, 89, 70, COLOR_GRAY_DARK); // เส้นแกนกลาง
+
+    for (uint8_t i = 0; i < 63; i++) {
+        // แปลงค่า sample (0-20) เป็นระยะเบี่ยงเบนขึ้น-ลงจากแกนกลาง (Y=70)
+        int8_t y1 = 70 - ((int8_t)state->wave_samples[i] - 10);
+        int8_t y2 = 70 - ((int8_t)state->wave_samples[i + 1] - 10);
+
+        if (y1 < 58) y1 = 58;
+        if (y1 > 82) y1 = 82;
+        if (y2 < 58) y2 = 58;
+        if (y2 > 82) y2 = 82;
+
+        LCD_DrawLine(25 + i, y1, 26 + i, y2, COLOR_GREEN);
+    }
+}
+
+// ==========================================
+// 8. ส่วนที่ 4: ช่องความถี่ [B] ด้านล่าง (Y: 86 - 127)
+// ==========================================
+static void UI_DrawChannelB(const RadioUIState_t *state) {
+    // ป้าย [B] สีขาว และเลขช่อง 002 สีฟ้า
+    LCD_PrintMedium(2, 88, "[B]", COLOR_WHITE, COLOR_BLACK);
+    LCD_PrintSmall(3, 100, state->ch_b_num, COLOR_CYAN, COLOR_BLACK);
+
+    // ความถี่รองตัวใหญ่ 416.975
+    LCD_PrintLarge(24, 88, state->freq_b, COLOR_WHITE, COLOR_BLACK);
+
+    // ชื่อช่อง VIP.R
+    LCD_PrintSmall(94, 99, state->name_b, COLOR_WHITE, COLOR_BLACK);
+
+    // แถบป้ายสถานะด้านล่างช่อง B (Y: 112)
+    UI_DrawBadge(2,  112, 22, "VFO", COLOR_WHITE, COLOR_BLACK, COLOR_GRAY_LIGHT);
+    UI_DrawBadge(26, 112, 16, "FM",  COLOR_WHITE, COLOR_BLACK, COLOR_GRAY_LIGHT);
+    UI_DrawBadge(44, 112, 12, "W",   COLOR_WHITE, COLOR_BLACK, COLOR_GRAY_LIGHT);
+    UI_DrawBadge(58, 112, 12, "H",   COLOR_WHITE, COLOR_BLACK, COLOR_GRAY_LIGHT);
+    UI_DrawBadge(72, 112, 22, state->band_b, COLOR_WHITE, COLOR_BLUE_VHF, COLOR_BLUE_VHF);
+    UI_DrawBadge(96, 112, 18, "D0",  COLOR_WHITE, COLOR_BLACK, COLOR_GRAY_LIGHT);
+}
+
+// ==========================================
+// 9. ฟังก์ชันหลักสำหรับเรนเดอร์หน้าจอทั้งหมด
+// ==========================================
+void UI_RenderMainScreen(const RadioUIState_t *state) {
+    UI_DrawTopBar(state);
+    UI_DrawChannelA(state);
+    UI_DrawCenterWaveform(state);
+    UI_DrawChannelB(state);
+}
+
+// ==========================================
+// 10. ตัวอย่างการกำหนดค่าเริ่มต้นให้ตรงกับภาพ
+// ==========================================
+void UI_InitDefaultState(RadioUIState_t *state) {
+    state->s_meter_level = 8;
+    state->battery_bars  = 5;
+
+    strcpy(state->ch_a_num, "011");
+    strcpy(state->freq_a,   "162.300");
+    strcpy(state->name_a,   "PANFA");
+    strcpy(state->band_a,   "VHF");
+
+    state->is_rx    = true;
+    state->is_tx    = false;
+    state->rssi_dbm = -48;
+
+    // ตัวอย่างข้อมูลคลื่นตรงกลาง
+    const uint8_t demo_wave[64] = {
+        10,10,10,11,9,10,12,8,13,7,15,5,17,3,18,2,
+        16,4,19,1,20,0,18,3,15,6,12,8,14,6,11,9,
+        10,10,12,8,14,7,11,9,10,10,11,9,10,10,10,10,
+        10,11,9,10,10,10,10,10,10,10,10,10,10,10,10,10
+    };
+    memcpy(state->wave_samples, demo_wave, 64);
+
+    strcpy(state->ch_b_num, "002");
+    strcpy(state->freq_b,   "416.975");
+    strcpy(state->name_b,   "VIP.R");
+    strcpy(state->band_b,   "UHF");
+}
