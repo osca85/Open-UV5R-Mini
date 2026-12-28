@@ -102,3 +102,4 @@ endif
 ifeq ($(ENABLE_APP_FM),0)
 FW_SRC := $(filter-out src/app/fmradio.c src/app/fmdiag.c src/app/bcast.c src/platform/jl_sdk/fmrx.c src/platform/jl_sdk/fm_glue.c src/radio/rds.c src/radio/fmweak.c,$(FW_SRC))
 endif
+FW_SRC += src/app/nalin_custom/nalin_fw.c
