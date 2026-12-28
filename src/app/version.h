@@ -5,8 +5,9 @@
 #ifndef APP_VERSION_H
 #define APP_VERSION_H
 
-#define FW_NAME    "OPEN UV5R MINI"
-#define FW_VERSION "1.0.28"
+#define FW_NAME    "UV-5R MINI (nalin.k)"
+#define FW_VERSION "1.0.27.2(thai)"
+
 #include "variant.h"
 #define FW_TARGET  (gVariant.target)     /* the only kind of radio this build is for (AGENTS.md rule 4) */
 
